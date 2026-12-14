@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>刷題登入口</title>
+  <link rel="icon" type="image/png" href="icon.png" />
+  <link rel="apple-touch-icon" href="icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="刷題登入口" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Huninn&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --ink: #1F3B38;
+      --ink-2: #4B5F5B;
+      --muted: #7D8B87;
+      --cream: #FBF7EC;
+      --paper: #FFFDF7;
+      --orange: #EE8A5C;
+      --orange-soft: #FDEBDF;
+      --green: #5DB97E;
+      --green-soft: #E3F4E8;
+      --blue: #4A93C9;
+      --blue-soft: #E4F0FA;
+      --hard: 0 4px 0 var(--ink);
+      --hard-card: 4px 6px 0 var(--ink);
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body {
+      min-height: 100vh;
+      background: var(--cream);
+      color: var(--ink);
+      font-family: 'Huninn', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      letter-spacing: .01em;
+    }
+    button { font-family: inherit; }
+    .wrap { max-width: 880px; margin: 0 auto; padding: 28px 18px 48px; }
+
+    /* 頂部 */
+    .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 26px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand img { width: 46px; height: 46px; border-radius: 14px; border: 2.5px solid var(--ink); background: #fff; object-fit: cover; }
+    .brand h1 { margin: 0; font-size: 22px; font-weight: 700; }
+    .brand p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+
+    /* 通用 */
+    .card {
+      background: var(--paper); border: 2.5px solid var(--ink); border-radius: 24px;
+      box-shadow: var(--hard-card); padding: 22px;
+    }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      height: 46px; padding: 0 20px; border-radius: 9999px; border: 2.5px solid var(--ink);
+      background: #fff; color: var(--ink); font-size: 15px; font-weight: 700; cursor: pointer;
+      text-decoration: none; white-space: nowrap;
+      transition: transform .08s ease, box-shadow .08s ease, background-color .15s ease;
+    }
+    .btn:hover { background: #F4ECD9; }
+    .btn.primary { background: var(--orange); box-shadow: var(--hard); }
+    .btn.primary:hover { background: #F29A70; }
+    .btn.primary:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+    .btn.small { height: 38px; padding: 0 14px; font-size: 13px; }
+    .btn[disabled] { opacity: .55; cursor: default; }
+    .hidden { display: none !important; }
+
+    /* 帳號區 */
+    .account { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+    .who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .avatar {
+      width: 48px; height: 48px; border-radius: 9999px; border: 2.5px solid var(--ink);
+      background: var(--orange-soft); object-fit: cover; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center; font-size: 20px;
+    }
+    .who-name { font-size: 18px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .who-sub { font-size: 13px; color: var(--muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .note { margin: 14px 0 0; font-size: 13px; color: var(--ink-2); line-height: 1.6; }
+
+    /* 身分切換 */
+    .role-box { margin-top: 18px; padding-top: 18px; border-top: 2px dashed rgba(31,59,56,.2); }
+    .role-title { font-size: 14px; font-weight: 700; margin-bottom: 10px; }
+    .chips { display: flex; gap: 10px; flex-wrap: wrap; }
+    .chip {
+      height: 46px; padding: 0 22px; border-radius: 9999px; border: 2.5px solid var(--ink);
+      background: #fff; color: var(--ink); font-size: 15px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 8px;
+      transition: transform .08s ease, box-shadow .08s ease, background-color .15s ease;
+    }
+    .chip[aria-pressed="true"] { background: var(--orange); box-shadow: var(--hard); }
+    .chip[aria-pressed="true"]:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+    .role-hint { margin-top: 10px; font-size: 13px; color: var(--ink-2); line-height: 1.6; }
+
+    .mode-pill {
+      display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px;
+      border-radius: 9999px; border: 2.5px solid var(--ink); font-size: 13px; font-weight: 700; background: #fff;
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .mode-pill.admin { background: var(--orange); }
+
+    /* 網站入口 */
+    .section-title { font-size: 16px; font-weight: 700; margin: 34px 0 14px; display: flex; align-items: center; gap: 8px; }
+    .section-title::before { content: ''; width: 5px; height: 18px; border-radius: 9999px; background: var(--orange); }
+    .sites { display: grid; grid-template-columns: 1fr; gap: 20px; }
+    @media (min-width: 640px) { .sites { grid-template-columns: 1fr 1fr; } }
+    .site {
+      display: flex; flex-direction: column; gap: 10px; text-decoration: none; color: inherit;
+      transition: transform .12s ease, box-shadow .12s ease;
+    }
+    .site:hover { transform: translateY(-2px); box-shadow: 5px 9px 0 var(--ink); }
+    .site:active { transform: translateY(3px); box-shadow: 2px 2px 0 var(--ink); }
+    .tag {
+      align-self: flex-start; font-size: 12px; font-weight: 700; padding: 5px 12px; border-radius: 9999px;
+      border: 2px solid var(--ink);
+    }
+    .tag.green { background: var(--green-soft); }
+    .tag.blue { background: var(--blue-soft); }
+    .site h2 { margin: 4px 0 0; font-size: 22px; }
+    .site p { margin: 0; font-size: 14px; color: var(--ink-2); line-height: 1.6; }
+    .site .go { margin-top: 8px; font-weight: 700; font-size: 14px; color: #C4612F; }
+    .site .admin-line { font-size: 13px; font-weight: 700; color: #C4612F; }
+
+    .footer { margin-top: 36px; font-size: 12px; color: var(--muted); text-align: center; }
+    .toast {
+      position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+      background: var(--ink); color: #fff; padding: 12px 18px; border-radius: 9999px;
+      font-size: 14px; font-weight: 700; box-shadow: 0 4px 0 rgba(0,0,0,.25); z-index: 50; max-width: 90vw;
+    }
+    @media (max-width: 480px) {
+      .wrap { padding-top: 20px; }
+      .brand h1 { font-size: 19px; }
+      .brand p { display: none; }
+      .brand img { width: 40px; height: 40px; }
+      .account .btn { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <div class="brand">
+        <img src="icon.png" alt="" />
+        <div>
+          <h1>刷題登入口</h1>
+        </div>
+      </div>
+      <span id="modePill" class="mode-pill">學生模式</span>
+    </header>
+
+    <!-- 帳號 -->
+    <section class="card">
+      <!-- 未登入 -->
+      <div id="loggedOut" class="account">
+        <div class="who">
+          <div class="avatar">👋</div>
+          <div>
+            <div class="who-name">歡迎來刷題</div>
+            <div class="who-sub">登入後，錯題和紀錄可以跨裝置同步</div>
+          </div>
+        </div>
+        <button id="loginBtn" class="btn primary" type="button">
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M21.6 12.23c0-.71-.06-1.4-.18-2.06H12v3.9h5.38a4.6 4.6 0 0 1-2 3.02v2.5h3.23c1.89-1.74 2.99-4.3 2.99-7.36z"/>
+            <path fill="#34A853" d="M12 22c2.7 0 4.96-.9 6.61-2.41l-3.23-2.5c-.9.6-2.05.96-3.38.96-2.6 0-4.81-1.76-5.6-4.12H3.06v2.58A9.99 9.99 0 0 0 12 22z"/>
+            <path fill="#FBBC05" d="M6.4 13.93A6.01 6.01 0 0 1 6.08 12c0-.67.11-1.32.32-1.93V7.49H3.06A9.99 9.99 0 0 0 2 12c0 1.61.39 3.13 1.06 4.51l3.34-2.58z"/>
+            <path fill="#EA4335" d="M12 5.95c1.47 0 2.79.5 3.83 1.5l2.87-2.87C16.95 2.95 14.7 2 12 2A9.99 9.99 0 0 0 3.06 7.49l3.34 2.58C7.19 7.71 9.4 5.95 12 5.95z"/>
+          </svg>
+          用 Google 登入
+        </button>
+      </div>
+
+      <!-- 已登入 -->
+      <div id="loggedIn" class="hidden">
+        <div class="account">
+          <div class="who">
+            <img id="userAvatar" class="avatar" alt="" referrerpolicy="no-referrer" />
+            <div style="min-width:0">
+              <div id="userName" class="who-name"></div>
+              <div id="userEmail" class="who-sub"></div>
+            </div>
+          </div>
+          <button id="logoutBtn" class="btn small" type="button">登出</button>
+        </div>
+
+        <!-- 身分切換：只有出題者帳號看得到 -->
+        <div id="roleBox" class="role-box hidden">
+          <div class="role-title">選擇身分</div>
+          <div class="chips">
+            <button class="chip" type="button" data-role="student" aria-pressed="true">📖 學生</button>
+            <button class="chip" type="button" data-role="admin" aria-pressed="false">✏️ 出題者</button>
+          </div>
+          <div id="roleHint" class="role-hint"></div>
+        </div>
+      </div>
+
+      <p id="guestNote" class="note">不登入也可以直接刷題，只是進度只會存在這台裝置上。</p>
+    </section>
+
+    <!-- 網站入口 -->
+    <div class="section-title">開始刷題</div>
+    <div class="sites">
+      <a class="card site" href="/choice/">
+        <span class="tag green">選擇題</span>
+        <h2>選擇題快刷</h2>
+        <p>歷屆考古題、隨機模擬考，答錯自動收進錯題簿，還能請 AI 解析。</p>
+        <span class="admin-line hidden" data-admin-line>✏️ 出題者：可新增、編輯、匯入題目</span>
+        <span class="go">進入選擇題 ›</span>
+      </a>
+      <a class="card site" href="/Essay/">
+        <span class="tag blue">非選擇題</span>
+        <h2>申論題練寫</h2>
+        <p>公文、申論題練習，支援文字和手寫照片作答，AI 即時批改給分。</p>
+        <span class="admin-line hidden" data-admin-line>✏️ 出題者：可新增、刪除、管理題庫</span>
+        <span class="go">進入非選擇題 ›</span>
+      </a>
+    </div>
+
+    <div class="footer">身分會套用到兩個刷題網站；要換身分，回到這裡切換就好。</div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
+    import {
+      getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged,
+    } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
+
+    // 與兩個刷題網站同一個 Firebase 專案，所以在這裡登入，兩個網站也會是登入狀態
+    const firebaseConfig = {
+      apiKey: 'AIzaSyCBBx32h9-W_IZrSxYBbD0pdjeEpdkoB84',
+      authDomain: 'tanjiii0620.firebaseapp.com',
+      projectId: 'tanjiii0620',
+      storageBucket: 'tanjiii0620.firebasestorage.app',
+      messagingSenderId: '214615817093',
+      appId: '1:214615817093:web:cb13472acfc47eadb322ec',
+    };
+
+    // 出題者帳號：要跟 Firestore 規則裡的 email 一樣
+    const OWNER_EMAIL = 'anchien1224@gmail.com';
+    const ROLE_KEY = 'quiz_portal_role';
+
+    const $ = (id) => document.getElementById(id);
+    let currentUser = null;
+
+    function getRole() {
+      try { return localStorage.getItem(ROLE_KEY) === 'admin' ? 'admin' : 'student'; } catch (e) { return 'student'; }
+    }
+    function setRole(role) {
+      try { localStorage.setItem(ROLE_KEY, role); } catch (e) {}
+    }
+    function isOwner(user) {
+      return !!user && user.email === OWNER_EMAIL && user.emailVerified === true;
+    }
+
+    function toast(msg) {
+      const t = $('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => t.classList.add('hidden'), 2600);
+    }
+
+    function render() {
+      const user = currentUser;
+      const owner = isOwner(user);
+      // 不是出題者帳號，一律是學生
+      if (!owner && getRole() !== 'student') setRole('student');
+      const admin = owner && getRole() === 'admin';
+
+      $('loggedOut').classList.toggle('hidden', !!user);
+      $('loggedIn').classList.toggle('hidden', !user);
+      $('guestNote').classList.toggle('hidden', !!user);
+
+      if (user) {
+        $('userName').textContent = user.displayName || '已登入';
+        $('userEmail').textContent = user.email || '';
+        const av = $('userAvatar');
+        if (user.photoURL) { av.src = user.photoURL; av.style.visibility = 'visible'; }
+        else { av.removeAttribute('src'); av.style.visibility = 'hidden'; }
+        av.style.display = user.photoURL ? '' : 'none';
+      }
+
+      $('roleBox').classList.toggle('hidden', !owner);
+      document.querySelectorAll('.chip').forEach((c) => {
+        c.setAttribute('aria-pressed', String(c.dataset.role === (admin ? 'admin' : 'student')));
+      });
+      $('roleHint').textContent = admin
+        ? '出題者模式：進入網站後可以新增、編輯、刪除題目，改動會同步到雲端共用題庫。'
+        : '學生模式：跟一般使用者看到的一樣，適合自己刷題、檢查畫面。';
+
+      const pill = $('modePill');
+      pill.textContent = admin ? '✏️ 出題者模式' : '📖 學生模式';
+      pill.classList.toggle('admin', admin);
+      document.querySelectorAll('[data-admin-line]').forEach((el) => el.classList.toggle('hidden', !admin));
+    }
+
+    let auth = null;
+    try {
+      const app = initializeApp(firebaseConfig);
+      auth = getAuth(app);
+      onAuthStateChanged(auth, (user) => {
+        // 匿名登入（非選擇題網站自動建立的）在這裡視為未登入
+        currentUser = user && !user.isAnonymous ? user : null;
+        render();
+      });
+    } catch (err) {
+      console.warn('Firebase 初始化失敗：', err);
+      render();
+    }
+
+    $('loginBtn').addEventListener('click', async () => {
+      if (!auth) return toast('登入服務尚未就緒，請稍後再試');
+      try {
+        await signInWithPopup(auth, new GoogleAuthProvider());
+        toast('登入成功！');
+      } catch (err) {
+        console.warn('登入失敗：', err);
+        if (err && err.code !== 'auth/popup-closed-by-user' && err.code !== 'auth/cancelled-popup-request') {
+          toast('登入失敗，請再試一次');
+        }
+      }
+    });
+
+    $('logoutBtn').addEventListener('click', async () => {
+      if (!auth) return;
+      setRole('student');
+      try { await signOut(auth); toast('已登出'); } catch (err) { console.warn(err); }
+    });
+
+    document.querySelectorAll('.chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        if (!isOwner(currentUser)) return;
+        setRole(chip.dataset.role);
+        render();
+        toast(chip.dataset.role === 'admin' ? '已切換為出題者模式' : '已切換為學生模式');
+      });
+    });
+
+    render();
+  </script>
+</body>
+</html>
