@@ -625,6 +625,14 @@
             <div><b>✏️ 出題者模式</b><div class="small muted">草稿和預約的題目只有妳看得到</div></div>
             <button class="btn primary" type="button" onclick="openEditor()">＋ 出題</button>
           </div>`;
+        html += pendingSeeds().map((sd) => {
+          const sj = SUBJECTS.find((x) => x.key === sd.weekly.subject) || SUBJECTS[0];
+          return `
+          <div class="admin-bar">
+            <div><b>📦 準備好的題目</b><div class="small muted">${esc(sj.short)}「${esc(sd.weekly.title || sd.title)}」選擇 ${sd.questions.length} 題 · ${esc(fmtShort(sd.weekly.startDate))} – ${esc(fmtShort(sd.weekly.endDate))}</div></div>
+            <button class="btn primary" type="button" onclick="importSeed('${esc(sd.id)}')">加入</button>
+          </div>`;
+        }).join('');
       }
       if (!cur) {
         html += `
@@ -1237,6 +1245,51 @@
     window.addEventListener('pageshow', () => { const next = computeAdmin(); if (next !== state.isAdmin) { state.isAdmin = next; render(); } });
 
     window.__setSets = function (sets) { state.sets = sets || []; };
+
+    // ====================== 準備好的題目包（/seeds/） ======================
+    const SEED_URLS = ['/seeds/irrigation-law.json'];
+    state.seeds = [];
+    async function loadSeeds() {
+      const out = [];
+      for (const u of SEED_URLS) {
+        try { const r = await fetch(u, { cache: 'no-store' }); if (r.ok) out.push(await r.json()); } catch (e) { /* 沒有就算了 */ }
+      }
+      state.seeds = out;
+      if (state.isAdmin && state.view === 'home') render();
+    }
+    function pendingSeeds() {
+      return (state.seeds || []).filter((sd) => sd.weekly && Array.isArray(sd.questions) && !state.sets.some((x) => x.seedId === sd.id));
+    }
+    window.importSeed = async function (id) {
+      if (!state.isAdmin) return;
+      const sd = (state.seeds || []).find((x) => x.id === id);
+      if (!sd) return;
+      try { state.sets = await window.cloud.loadSets(); } catch (e) { toast('讀取題目失敗，請稍後再試'); return; }
+      if (state.sets.some((x) => x.seedId === id)) { toast('這份已經加過了'); render(); return; }
+      const w = sd.weekly;
+      const groups = weekGroups(true);
+      const same = groups.find((g) => g.startDate === w.startDate);
+      const wk = same ? same.week : (groups.length ? Math.max(...groups.map((g) => g.week)) + 1 : 1);
+      const sj = SUBJECTS.find((x) => x.key === w.subject) || SUBJECTS[0];
+      if (state.sets.some((x) => Number(x.week) === wk && x.subject === w.subject)) {
+        toast(`第 ${wk} 週的${sj.short}已經有題目了`); return;
+      }
+      const set = {
+        id: 'w' + Date.now().toString(36), seedId: id, week: wk, subject: w.subject,
+        title: w.title || sd.title || '', note: '',
+        startDate: same ? same.startDate : w.startDate, endDate: same ? same.endDate : w.endDate,
+        published: true, mcqPoints: Number(w.mcqPoints) || 2,
+        mcq: sd.questions.map((q) => ({ id: uid(), prompt: q.prompt, options: { A: q.options.A, B: q.options.B, C: q.options.C, D: q.options.D }, answer: q.answer, explanation: q.explanation || '' })),
+        essays: [], updatedAt: new Date().toISOString(),
+      };
+      if (!confirm(`要把「${set.title}」${set.mcq.length} 題加到第 ${wk} 週（${fmtShort(set.startDate)} – ${fmtShort(set.endDate)}）的${sj.short}嗎？`)) return;
+      try {
+        await window.cloud.saveSet(set);
+        state.sets.push(set);
+        toast('已加入'); render();
+      } catch (e) { console.warn(e); toast('加入失敗：請確認是用出題者帳號登入'); }
+    };
+    loadSeeds();
 
     render();
   </script>
