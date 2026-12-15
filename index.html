@@ -367,14 +367,23 @@
         const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
         const live = [];
         snap.forEach((x) => { const v = x.data(); if (v.published && (v.startDate || '') <= today) live.push(v); });
-        const inRange = live.filter((v) => !v.endDate || v.endDate >= today);
-        const cur = (inRange.length ? inRange : live).sort((a, b) => (b.startDate || '').localeCompare(a.startDate || ''))[0];
+        // 依週次分組，找出本週
+        const weeks = {};
+        live.forEach((v) => { (weeks[v.week] = weeks[v.week] || []).push(v); });
+        const groups = Object.entries(weeks).map(([w, sets]) => ({
+          week: Number(w), sets,
+          end: sets.map((x) => x.endDate || '').sort().pop() || '',
+        })).sort((a, b) => b.week - a.week);
+        const cur = groups.find((g) => !g.end || g.end >= today) || groups[0];
         if (!cur) { $('weekBadge').textContent = '這週題目還沒出來'; return; }
-        const [y, m, dd] = (cur.endDate || today).split('-').map(Number);
+        const [y, m, dd] = (cur.end || today).split('-').map(Number);
         const left = Math.ceil((new Date(y, m - 1, dd, 23, 59, 59) - new Date()) / 86400000);
-        $('weekBadge').textContent = `第 ${cur.week} 週 · ` + (left < 0 ? '已截止' : left === 0 ? '今天截止' : `剩 ${left} 天`);
-        $('weekTitle').textContent = cur.title || '每週一練';
-        $('weekDesc').textContent = `選擇 ${(cur.mcq || []).length} 題、申論 ${(cur.essays || []).length} 題，寫完馬上看解析，申論題由 AI 批改。`;
+        $('weekBadge').textContent = `${cur.sets.length} 科 · ` + (left < 0 ? '已截止' : left === 0 ? '今天截止' : `剩 ${left} 天`);
+        $('weekTitle').textContent = `第 ${cur.week} 週`;
+        const order = ['gov', 'agri', 'water', 'irr'];
+        const names = { gov: '公文法緒', agri: '農業概論', water: '水利法規', irr: '灌溉排水' };
+        const subs = cur.sets.map((x) => x.subject || 'gov').sort((a, b) => order.indexOf(a) - order.indexOf(b)).map((k) => names[k] || k);
+        $('weekDesc').textContent = `這週有：${subs.join('、')}。寫完馬上看解析，申論題由 AI 批改。`;
       } catch (e) { console.warn('讀取每週一練失敗', e); }
     })();
   </script>

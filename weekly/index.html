@@ -117,6 +117,30 @@
       background: var(--green-soft); border: 2px solid var(--ink); border-radius: 16px; padding: 12px 14px; margin-bottom: 14px; }
     .note { margin-top: 12px; text-align: center; font-size: 12px; color: var(--muted); }
 
+    /* 本週卡片與科目清單 */
+    .admin-bar { margin-top: 22px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      background: var(--orange-soft); border: 2.5px solid var(--ink); border-radius: 20px; padding: 12px 16px; }
+    .week-card { margin-top: 22px; padding: 20px 18px 8px; }
+    .week-card.empty { padding-bottom: 30px; }
+    .week-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+    .week-title { font-size: 24px; font-weight: 700; }
+    .subj-list { margin-top: 12px; }
+    .subj-row { display: flex; align-items: center; gap: 12px; padding: 14px 2px; border-top: 1.5px solid var(--line); cursor: pointer; }
+    .subj-row:hover { background: #FBF5E6; }
+    .dot { display: inline-block; width: 11px; height: 11px; border-radius: 9999px; flex-shrink: 0; }
+    .subj-main { flex: 1; min-width: 0; }
+    .subj-name { font-weight: 700; font-size: 16px; }
+    .subj-sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .subj-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .score { font-weight: 700; color: var(--green-dark); font-size: 15px; }
+    .start-pill { background: var(--orange); border: 2.5px solid var(--ink); border-radius: 9999px; padding: 3px 16px; font-size: 14px; font-weight: 700; box-shadow: 0 3px 0 var(--ink); }
+    .subj-row.add { padding: 10px 2px; }
+    .big-link { font-size: 15px; }
+    .page-head { display: flex; align-items: center; gap: 8px; margin: 20px 0 14px; }
+    .page-head h2 { margin: 0; font-size: 20px; }
+    .back { width: 38px; height: 38px; border-radius: 9999px; border: 2.5px solid var(--ink); background: #fff; font-size: 22px; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; padding-bottom: 3px; }
+    .quiz-head h2 .dot { vertical-align: 2px; margin-right: 2px; }
+
     /* 往期列表 */
     .list { background: #fff; border: 2.5px solid var(--ink); border-radius: 20px; overflow: hidden; }
     .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 16px; border-bottom: 1.5px solid var(--line); cursor: pointer; }
@@ -258,7 +282,9 @@
       isAdmin: false,
       sets: [],          // 所有題組
       results: {},       // { weekId: 作答紀錄 }
-      view: 'home',      // home | quiz | result | editor
+      view: 'home',      // home | archive | week | quiz | result | editor
+      activeWeek: null,
+      backTo: 'home',
       activeId: null,
       step: 1,           // 作答步驟 1 選擇 / 2 申論
       draft: null,       // 作答中的內容
@@ -321,21 +347,42 @@
       return role === 'admin' && !!u && u.email === OWNER_EMAIL && u.emailVerified === true;
     }
 
-    // ====================== 題組 ======================
-    function visibleSets() {
-      const today = todayStr();
-      return state.sets
-        .filter((s) => state.isAdmin || (s.published && (s.startDate || '') <= today))
-        .sort((a, b) => (b.startDate || '').localeCompare(a.startDate || '') || (b.week || 0) - (a.week || 0));
-    }
-    function currentSet() {
-      const today = todayStr();
-      const live = state.sets.filter((s) => s.published && (s.startDate || '') <= today);
-      const inRange = live.filter((s) => !s.endDate || s.endDate >= today);
-      const pick = (inRange.length ? inRange : live).sort((a, b) => (b.startDate || '').localeCompare(a.startDate || ''));
-      return pick[0] || null;
-    }
+    // ====================== 科目 ======================
+    const SUBJECTS = [
+      { key: 'gov', short: '公文法緒', name: '公文及法學緒論', color: '#EE8A5C' },
+      { key: 'agri', short: '農業概論', name: '農業概論', color: '#5DB97E' },
+      { key: 'water', short: '水利法規', name: '農田水利概論與相關法規', color: '#4A93C9' },
+      { key: 'irr', short: '灌溉排水', name: '農田灌溉排水概要', color: '#D2474F' },
+    ];
+    function subjOf(set) { return SUBJECTS.find((x) => x.key === set.subject) || SUBJECTS[0]; }
+    function subjIndex(set) { const i = SUBJECTS.findIndex((x) => x.key === set.subject); return i < 0 ? 0 : i; }
+
+    // ====================== 題組與週次 ======================
     function findSet(id) { return state.sets.find((s) => s.id === id) || null; }
+    function isLive(s) { return s.published && (s.startDate || '') <= todayStr(); }
+
+    // 把題組依週次分組；學生只看公開且已開始的，出題者看全部
+    function weekGroups(includeHidden) {
+      const map = new Map();
+      state.sets.forEach((s) => {
+        if (!includeHidden && !isLive(s)) return;
+        const k = Number(s.week) || 0;
+        if (!map.has(k)) map.set(k, []);
+        map.get(k).push(s);
+      });
+      return Array.from(map.entries()).map(([week, sets]) => {
+        sets.sort((a, b) => subjIndex(a) - subjIndex(b));
+        const starts = sets.map((x) => x.startDate || '').filter(Boolean).sort();
+        const ends = sets.map((x) => x.endDate || '').filter(Boolean).sort();
+        return { week, sets, startDate: starts[0] || '', endDate: ends[ends.length - 1] || '' };
+      }).sort((a, b) => b.week - a.week);
+    }
+    function currentWeek() {
+      const groups = weekGroups(false);
+      const today = todayStr();
+      return groups.find((g) => !g.endDate || g.endDate >= today) || groups[0] || null;
+    }
+    function findWeek(week, includeHidden) { return weekGroups(includeHidden).find((g) => g.week === Number(week)) || null; }
 
     // ====================== 作答紀錄 ======================
     function loadLocalResults() {
@@ -464,6 +511,8 @@
       if (state.view === 'quiz') return renderQuiz(app);
       if (state.view === 'result') return renderResult(app);
       if (state.view === 'editor') return renderEditor(app);
+      if (state.view === 'archive') return renderArchive(app);
+      if (state.view === 'week') return renderWeek(app);
       renderHome(app);
     }
 
@@ -481,110 +530,141 @@
       p.querySelector('.portal-label').textContent = state.isAdmin ? '出題者模式' : '登入口';
     }
 
-    function resultBadge(set) {
+    // 某一科的狀態：寫過顯示分數，沒寫顯示「開始」
+    function scoreText(set) {
       const r = state.results[set.id];
-      if (!r) return `<span class="tag red">未作答</span>`;
-      const mcqTotal = (set.mcq || []).length;
-      const parts = [];
-      if (mcqTotal) parts.push(`選擇 ${r.mcqCorrect || 0}/${mcqTotal}`);
+      if (!r) return '';
+      const mcqN = (set.mcq || []).length;
+      if (mcqN) return `${r.mcqCorrect || 0}/${mcqN}`;
       const essays = set.essays || [];
-      if (essays.length) {
-        const got = essays.reduce((sum, q) => sum + (r.essays?.[q.id]?.ai?.score || 0), 0);
-        const full = essays.reduce((sum, q) => sum + (Number(q.score) || 0), 0);
-        parts.push(`申論 ${Math.round(got * 10) / 10}/${full}`);
-      }
-      return `<span class="tag green">${esc(parts.join(' · ') || '已完成')}</span>`;
+      const got = essays.reduce((sum, q) => sum + (r.essays?.[q.id]?.ai?.score || 0), 0);
+      const full = essays.reduce((sum, q) => sum + (Number(q.score) || 0), 0);
+      return `${Math.round(got * 10) / 10}/${full}`;
+    }
+    function countText(set) {
+      const parts = [];
+      if ((set.mcq || []).length) parts.push(`選擇 ${set.mcq.length}`);
+      if ((set.essays || []).length) parts.push(`申論 ${set.essays.length}`);
+      return parts.join(' · ');
+    }
+    function doneCount(group) { return group.sets.filter((s) => state.results[s.id]).length; }
+
+    function weekCard(group, opts = {}) {
+      const left = daysLeft(group.endDate);
+      const deadline = left === null ? '' : left < 0 ? '已截止' : left === 0 ? '今天截止' : `剩 ${left} 天`;
+      const rows = group.sets.map((s) => {
+        const sub = subjOf(s);
+        const score = scoreText(s);
+        let right;
+        if (state.isAdmin) {
+          right = `${!s.published ? '<span class="tag gray">草稿</span>' : (s.startDate || '') > todayStr() ? '<span class="tag blue">預約</span>' : ''}
+                   <button class="btn small" type="button" onclick="event.stopPropagation();openEditor('${esc(s.id)}')">編輯</button>`;
+        } else {
+          right = score ? `<span class="score">${esc(score)} ›</span>` : `<span class="start-pill">開始</span>`;
+        }
+        return `
+          <div class="subj-row" onclick="openSet('${esc(s.id)}')">
+            <span class="dot" style="background:${sub.color}"></span>
+            <div class="subj-main">
+              <div class="subj-name">${esc(sub.short)}</div>
+              <div class="subj-sub">${esc([s.title, countText(s)].filter(Boolean).join(' · '))}</div>
+            </div>
+            <div class="subj-right">${right}</div>
+          </div>`;
+      }).join('');
+      const missing = state.isAdmin ? SUBJECTS.filter((x) => !group.sets.some((s) => s.subject === x.key)) : [];
+      const addRows = missing.map((x) => `
+          <div class="subj-row add" onclick="openEditor(null, ${group.week}, '${x.key}')">
+            <span class="dot" style="background:${x.color};opacity:.35"></span>
+            <div class="subj-main"><div class="subj-name muted">＋ 出${esc(x.short)}</div></div>
+          </div>`).join('');
+      return `
+        <div class="card week-card">
+          <div class="week-top">
+            <span class="week-title">第 ${esc(group.week)} 週</span>
+            ${opts.showDeadline && deadline ? `<span class="deadline">${esc(deadline)}</span>` : ''}
+          </div>
+          <div class="small muted">${esc(fmtShort(group.startDate))} – ${esc(fmtShort(group.endDate))}${state.isAdmin ? '' : ` · 完成 ${doneCount(group)} / ${group.sets.length} 科`}</div>
+          <div class="subj-list">${rows}${addRows}</div>
+        </div>`;
     }
 
     function renderHome(app) {
-      const cur = currentSet();
-      const list = visibleSets().filter((s) => !cur || s.id !== cur.id);
+      const cur = currentWeek();
       let html = '';
-
       if (state.isAdmin) {
         html += `
-          <div class="card flat" style="margin-top:22px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:var(--orange-soft)">
-            <div><b>✏️ 出題者模式</b><div class="small muted">可以新增、編輯每週題目。草稿只有妳看得到。</div></div>
-            <button class="btn primary" type="button" onclick="openEditor()">＋ 出新的一週</button>
+          <div class="admin-bar">
+            <div><b>✏️ 出題者模式</b><div class="small muted">草稿和預約的題目只有妳看得到</div></div>
+            <button class="btn primary" type="button" onclick="openEditor()">＋ 出題</button>
           </div>`;
       }
-
       if (!cur) {
         html += `
-          <div class="card hero empty">
+          <div class="card week-card empty">
             <div class="big">🗓️</div>
             <div style="font-weight:700;font-size:18px;margin:6px 0">這週的題目還沒出來</div>
             <div class="small">晚點再回來看看吧！</div>
           </div>`;
       } else {
-        html += renderHero(cur);
+        // 出題者看得到本週的草稿／預約科目
+        html += weekCard(state.isAdmin ? (findWeek(cur.week, true) || cur) : cur, { showDeadline: true });
       }
+      const hasPast = weekGroups(state.isAdmin).some((g) => !cur || g.week !== cur.week);
+      if (hasPast) html += `<div style="text-align:center;margin-top:22px"><button class="link-btn big-link" type="button" onclick="openArchive()">${state.isAdmin ? '看所有週次' : '看往期題目'} ›</button></div>`;
+      if (!state.user) html += `<p class="note">沒登入也能作答，只是紀錄只會存在這台裝置。登入後就能跨裝置保留。</p>`;
+      app.innerHTML = html;
+    }
 
-      html += `<div class="section-title">${state.isAdmin ? '所有週次（含草稿）' : '往期題目'}</div>`;
-      if (!list.length) {
+    function renderArchive(app) {
+      const cur = currentWeek();
+      const groups = weekGroups(state.isAdmin).filter((g) => state.isAdmin || !cur || g.week !== cur.week);
+      let html = `
+        <div class="page-head"><button class="back" type="button" onclick="goHome()">‹</button><h2>${state.isAdmin ? '所有週次' : '往期題目'}</h2></div>`;
+      if (!groups.length) {
         html += `<div class="list"><div class="empty small">還沒有往期題目</div></div>`;
       } else {
-        html += `<div class="list">${list.map((s) => `
-          <div class="row" onclick="openSet('${esc(s.id)}')">
-            <div style="min-width:0">
-              <div class="row-title">第 ${esc(s.week)} 週 · ${esc(s.title)}</div>
-              <div class="row-sub">${esc(fmtShort(s.startDate))} – ${esc(fmtShort(s.endDate))} · 選擇 ${(s.mcq || []).length} 題 · 申論 ${(s.essays || []).length} 題</div>
-            </div>
-            <div style="display:flex;gap:6px;align-items:center;flex-shrink:0">
-              ${state.isAdmin && !s.published ? '<span class="tag gray">草稿</span>' : ''}
-              ${state.isAdmin && s.published && (s.startDate || '') > todayStr() ? '<span class="tag blue">預約</span>' : ''}
-              ${state.isAdmin ? `<button class="btn small" type="button" onclick="event.stopPropagation();openEditor('${esc(s.id)}')">編輯</button>` : resultBadge(s)}
-            </div>
-          </div>`).join('')}</div>`;
-      }
-
-      if (!state.user) {
-        html += `<p class="note">沒登入也能作答，只是紀錄只會存在這台裝置。登入後就能跨裝置保留。</p>`;
+        html += `<div class="list">${groups.map((g) => {
+          const done = doneCount(g);
+          const hidden = g.sets.some((s) => !isLive(s));
+          return `
+            <div class="row" onclick="openWeek(${g.week})">
+              <div style="min-width:0">
+                <div class="row-title">第 ${esc(g.week)} 週${state.isAdmin && hidden ? ' <span class="tag gray">含草稿／預約</span>' : ''}</div>
+                <div class="row-sub">${esc(fmtShort(g.startDate))} – ${esc(fmtShort(g.endDate))} · ${g.sets.length} 科</div>
+              </div>
+              <span class="small" style="flex-shrink:0;font-weight:700;color:${!state.isAdmin && done === g.sets.length ? 'var(--green-dark)' : 'var(--ink-2)'}">${state.isAdmin ? '' : `${done}/${g.sets.length} `}›</span>
+            </div>`;
+        }).join('')}</div>`;
       }
       app.innerHTML = html;
     }
 
-    function renderHero(s) {
-      const r = state.results[s.id];
-      const left = daysLeft(s.endDate);
-      const deadline = left === null ? '' : left < 0 ? '已截止，仍可練習' : left === 0 ? '今天截止' : `剩 ${left} 天截止`;
-      const mcqN = (s.mcq || []).length, essN = (s.essays || []).length;
-      return `
-        <div class="card hero">
-          <div class="hero-top">
-            <span class="tag orange">第 ${esc(s.week)} 週</span>
-            <span class="deadline">⏰ ${esc(deadline)}</span>
-          </div>
-          <h2>${esc(s.title)}</h2>
-          <div class="small muted">${esc(fmtDate(s.startDate))} ～ ${esc(fmtDate(s.endDate))}</div>
-          ${s.note ? `<div class="small" style="margin-top:8px;white-space:pre-wrap">${esc(s.note)}</div>` : ''}
-          <div class="stats">
-            <div class="stat green"><div class="label">選擇題</div><div class="num">${mcqN} 題</div></div>
-            <div class="stat blue"><div class="label">申論題</div><div class="num">${essN} 題</div></div>
-          </div>
-          ${r ? `
-            <div class="done-box">
-              <div><b>這週寫完了 🎉</b><div class="small">${resultBadge(s)}</div></div>
-              <button class="btn small" type="button" onclick="openSet('${esc(s.id)}')">看解析</button>
-            </div>
-            <button class="btn block" type="button" onclick="startQuiz('${esc(s.id)}')">重新作答</button>
-          ` : `
-            <div class="steps">
-              <span class="s on">1 選擇</span><span class="bar"></span>
-              <span class="s">2 申論</span><span class="bar"></span>
-              <span class="s">3 解析</span>
-            </div>
-            <button class="btn primary big block" type="button" onclick="startQuiz('${esc(s.id)}')">開始本週練習</button>
-          `}
-        </div>`;
+    function renderWeek(app) {
+      const g = findWeek(state.activeWeek, state.isAdmin);
+      if (!g) return goHome();
+      app.innerHTML = `
+        <div class="page-head"><button class="back" type="button" onclick="openArchive()">‹</button><h2>${state.isAdmin ? '所有週次' : '往期題目'}</h2></div>
+        ${weekCard(g, { showDeadline: false })}`;
     }
+
+    window.openArchive = function () { state.view = 'archive'; state.activeId = null; render(); window.scrollTo(0, 0); };
+    window.openWeek = function (w) { state.view = 'week'; state.activeWeek = Number(w); render(); window.scrollTo(0, 0); };
 
     // ====================== 畫面：作答 ======================
     window.goHome = function () {
-      state.view = 'home'; state.activeId = null; state.draft = null; state.showWarn = false;
+      state.view = 'home'; state.activeId = null; state.draft = null; state.showWarn = false; state.backTo = 'home';
       render(); window.scrollTo(0, 0);
     };
+    function goBack() {
+      if (state.backTo === 'week' && state.activeWeek !== null) {
+        state.view = 'week'; state.activeId = null; state.draft = null; state.showWarn = false;
+        render(); window.scrollTo(0, 0);
+      } else goHome();
+    }
+    window.goBack = goBack;
     window.openSet = function (id) {
+      state.backTo = state.view === 'week' ? 'week' : state.view === 'home' ? 'home' : state.backTo;
       if (state.results[id]) { state.activeId = id; state.view = 'result'; render(); window.scrollTo(0, 0); }
       else startQuiz(id);
     };
@@ -610,9 +690,11 @@
       const d = state.draft;
       let html = `
         <div class="quiz-head">
-          <h2>第 ${esc(s.week)} 週 · ${esc(s.title)}</h2>
+          <h2><span class="dot" style="background:${subjOf(s).color}"></span> 第 ${esc(s.week)} 週 · ${esc(subjOf(s).short)}</h2>
           <button class="btn small ghost" type="button" onclick="leaveQuiz()">✕ 離開</button>
         </div>
+        ${s.title ? `<div class="small muted" style="margin:-8px 0 10px">${esc(s.title)}</div>` : ''}
+        ${s.note ? `<div class="card flat small" style="margin-bottom:14px;white-space:pre-wrap;background:var(--orange-soft)">${esc(s.note)}</div>` : ''}
         ${stepsBar(state.step)}`;
 
       if (state.step === 1) {
@@ -668,7 +750,7 @@
       const d = state.draft;
       const touched = d && (Object.keys(d.mcq).length || Object.values(d.essays).some((a) => a.text.trim() || a.images.length));
       if (touched && !confirm('寫到一半，離開的話這次的作答不會保留，確定要離開嗎？')) return;
-      goHome();
+      goBack();
     };
     window.pickOpt = function (qid, k) {
       state.draft.mcq[qid] = k;
@@ -815,8 +897,8 @@
 
       let html = `
         <div class="quiz-head">
-          <h2>第 ${esc(s.week)} 週 · ${esc(s.title)}</h2>
-          <button class="btn small ghost" type="button" onclick="goHome()">← 回列表</button>
+          <h2><span class="dot" style="background:${subjOf(s).color}"></span> 第 ${esc(s.week)} 週 · ${esc(subjOf(s).short)}</h2>
+          <button class="btn small ghost" type="button" onclick="goBack()">← 回去</button>
         </div>
         ${stepsBar(3)}
         <div class="card score-card">
@@ -887,7 +969,7 @@
 
       html += `
         <div class="sticky-foot">
-          <button class="btn big" type="button" onclick="goHome()">回列表</button>
+          <button class="btn big" type="button" onclick="goBack()">回去</button>
           <button class="btn primary big" type="button" onclick="startQuiz('${esc(s.id)}')">重新作答</button>
         </div>`;
       app.innerHTML = html;
@@ -897,37 +979,64 @@
     function blankMcq() { return { id: uid(), prompt: '', options: { A: '', B: '', C: '', D: '' }, answer: 'A', explanation: '' }; }
     function blankEssay() { return { id: uid(), prompt: '', score: 25, reference: '' }; }
 
-    window.openEditor = function (id) {
+    window.openEditor = function (id, week, subject) {
       if (!state.isAdmin) return;
       if (id) {
-        const s = findSet(id);
-        state.editing = JSON.parse(JSON.stringify(s));
+        state.editing = JSON.parse(JSON.stringify(findSet(id)));
+        if (!state.editing.subject) state.editing.subject = SUBJECTS[0].key;
         state.editing._isNew = false;
       } else {
-        const maxWeek = state.sets.reduce((m, s) => Math.max(m, Number(s.week) || 0), 0);
-        const latest = state.sets.slice().sort((a, b) => (b.startDate || '').localeCompare(a.startDate || ''))[0];
-        const start = latest && latest.endDate && latest.endDate >= todayStr() ? addDays(latest.endDate, 1) : todayStr();
-        state.editing = { id: 'w' + Date.now().toString(36), week: maxWeek + 1, title: '', note: '', startDate: start, endDate: addDays(start, 6), published: true, mcq: [blankMcq()], essays: [blankEssay()], _isNew: true };
+        const groups = weekGroups(true);
+        let g = week ? groups.find((x) => x.week === Number(week)) : null;
+        if (!g) {
+          // 預設：本週還有科目沒出就出本週，不然出下一週
+          const cur = currentWeek();
+          const latest = groups[0];
+          if (cur && cur.sets.length < SUBJECTS.length && (!cur.endDate || cur.endDate >= todayStr())) g = cur;
+          else if (latest && latest.sets.length < SUBJECTS.length && latest.startDate > todayStr()) g = latest;
+        }
+        let wk, start, end;
+        if (g) { wk = g.week; start = g.startDate; end = g.endDate; }
+        else {
+          const latest = groups[0];
+          wk = latest ? latest.week + 1 : 1;
+          start = latest && latest.endDate && latest.endDate >= todayStr() ? addDays(latest.endDate, 1) : todayStr();
+          end = addDays(start, 6);
+        }
+        const used = g ? g.sets.map((x) => x.subject) : [];
+        const subj = subject || (SUBJECTS.find((x) => !used.includes(x.key)) || SUBJECTS[0]).key;
+        state.editing = { id: 'w' + Date.now().toString(36), week: wk, subject: subj, title: '', note: '', startDate: start, endDate: end, published: true, mcq: [blankMcq()], essays: [blankEssay()], _isNew: true };
       }
+      state.editBackTo = state.view === 'week' ? 'week' : 'home';
       state.view = 'editor'; render(); window.scrollTo(0, 0);
     };
+
+    function leaveEditor() {
+      state.editing = null;
+      if (state.editBackTo === 'week' && state.activeWeek !== null && findWeek(state.activeWeek, true)) { state.view = 'week'; render(); window.scrollTo(0, 0); }
+      else goHome();
+    }
 
     function renderEditor(app) {
       const e = state.editing;
       if (!e) return goHome();
       app.innerHTML = `
         <div class="quiz-head">
-          <h2>${e._isNew ? '出新的一週' : `編輯第 ${esc(e.week)} 週`}</h2>
+          <h2>${e._isNew ? '出題' : `編輯第 ${esc(e.week)} 週 · ${esc(subjOf(e).short)}`}</h2>
           <button class="btn small ghost" type="button" onclick="cancelEditor()">✕ 取消</button>
         </div>
 
         <div class="card" style="margin-bottom:22px">
           <div class="grid2">
-            <div class="field"><label>週次</label><input type="number" min="1" value="${esc(e.week)}" oninput="editField('week', this.value)" /></div>
-            <div class="field"><label>主題</label><input type="text" value="${esc(e.title)}" placeholder="行政法：行政訴訟類型" oninput="editField('title', this.value)" /></div>
-            <div class="field"><label>開始日</label><input type="date" value="${esc(e.startDate)}" oninput="editField('startDate', this.value)" /></div>
-            <div class="field"><label>截止日</label><input type="date" value="${esc(e.endDate)}" oninput="editField('endDate', this.value)" /></div>
+            <div class="field"><label>週次</label><input id="edWeek" type="number" min="1" value="${esc(e.week)}" onchange="editWeek(this.value)" /></div>
+            <div class="field"><label>科目</label>
+              <select onchange="editField('subject', this.value)">${SUBJECTS.map((x) => `<option value="${x.key}" ${e.subject === x.key ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
+            </div>
+            <div class="field"><label>開始日</label><input id="edStart" type="date" value="${esc(e.startDate)}" oninput="editField('startDate', this.value)" /></div>
+            <div class="field"><label>截止日</label><input id="edEnd" type="date" value="${esc(e.endDate)}" oninput="editField('endDate', this.value)" /></div>
           </div>
+          <div class="field"><label>這科的主題（可空白）</label><input type="text" value="${esc(e.title)}" placeholder="行政訴訟類型" oninput="editField('title', this.value)" /></div>
+          <div class="small muted" style="margin:-4px 0 12px">同一週的科目會用同樣的日期；改日期的話，同一週其他科也會一起改。</div>
           <div class="field"><label>給大家的話（可空白）</label><textarea placeholder="這週重點放在…" oninput="editField('note', this.value)">${esc(e.note)}</textarea></div>
           <label class="switch"><input type="checkbox" ${e.published ? 'checked' : ''} onchange="editField('published', this.checked)" /> 公開（到開始日就會出現；取消勾選就是草稿）</label>
         </div>
@@ -966,6 +1075,17 @@
     }
 
     window.editField = function (k, v) { state.editing[k] = k === 'week' ? Number(v) || '' : v; };
+    // 換週次時，若那週已經有其他科，日期自動帶過來
+    window.editWeek = function (v) {
+      const e = state.editing;
+      e.week = Number(v) || '';
+      const g = findWeek(e.week, true);
+      const others = g ? g.sets.filter((x) => x.id !== e.id) : [];
+      if (others.length) {
+        e.startDate = g.startDate; e.endDate = g.endDate;
+        $('edStart').value = e.startDate; $('edEnd').value = e.endDate;
+      }
+    };
     window.editQ = function (type, i, k, v) { state.editing[type][i][k] = k === 'score' ? Number(v) || '' : v; };
     window.editOpt = function (i, k, v) { state.editing.mcq[i].options[k] = v; };
     window.addQ = function (type) {
@@ -981,12 +1101,14 @@
     };
     window.cancelEditor = function () {
       if (!confirm('還沒儲存的修改會不見，確定要離開嗎？')) return;
-      state.editing = null; goHome();
+      leaveEditor();
     };
 
     function validateSet(e) {
-      if (!String(e.title || '').trim()) return '請填主題';
       if (!e.week) return '請填週次';
+      if (!e.subject) return '請選科目';
+      const dup = state.sets.find((x) => x.id !== e.id && Number(x.week) === Number(e.week) && x.subject === e.subject);
+      if (dup) return `第 ${e.week} 週的${subjOf(e).short}已經出過了，請回去按那一科的「編輯」`;
       if (!e.startDate || !e.endDate) return '請選開始日和截止日';
       if (e.endDate < e.startDate) return '截止日要在開始日之後';
       if (!e.mcq.length && !e.essays.length) return '至少要有一題';
@@ -1012,7 +1134,7 @@
       $('editorWarn').textContent = '';
       const clean = JSON.parse(JSON.stringify(e));
       delete clean._isNew;
-      clean.title = clean.title.trim();
+      clean.title = (clean.title || '').trim();
       clean.mcq.forEach((q) => { OPTION_KEYS.forEach((k) => { q.options[k] = (q.options[k] || '').trim(); }); q.prompt = q.prompt.trim(); q.explanation = (q.explanation || '').trim(); });
       clean.essays.forEach((q) => { q.prompt = q.prompt.trim(); q.reference = (q.reference || '').trim(); q.score = Number(q.score); });
       clean.updatedAt = new Date().toISOString();
@@ -1020,9 +1142,15 @@
         await window.cloud.saveSet(clean);
         const idx = state.sets.findIndex((s) => s.id === clean.id);
         if (idx >= 0) state.sets[idx] = clean; else state.sets.push(clean);
-        state.editing = null;
+        // 同一週其他科的日期跟著對齊
+        const siblings = state.sets.filter((x) => x.id !== clean.id && Number(x.week) === Number(clean.week) && (x.startDate !== clean.startDate || x.endDate !== clean.endDate));
+        for (const sib of siblings) {
+          sib.startDate = clean.startDate; sib.endDate = clean.endDate;
+          try { await window.cloud.saveSet(sib); } catch (er) { console.warn(er); }
+        }
+        if (state.editBackTo === 'week') state.activeWeek = Number(clean.week);
         toast('已儲存');
-        goHome();
+        leaveEditor();
       } catch (er) {
         console.warn(er);
         $('editorWarn').textContent = '儲存失敗：請確認是用出題者帳號登入，且 Firestore 規則已加上 weekly_sets。';
@@ -1031,11 +1159,11 @@
 
     window.deleteSet = async function () {
       const e = state.editing;
-      if (!confirm(`確定要刪除第 ${e.week} 週「${e.title}」嗎？刪了就救不回來。`)) return;
+      if (!confirm(`確定要刪除第 ${e.week} 週的${subjOf(e).short}嗎？刪了就救不回來。`)) return;
       try {
         await window.cloud.deleteSet(e.id);
         state.sets = state.sets.filter((s) => s.id !== e.id);
-        state.editing = null; toast('已刪除'); goHome();
+        toast('已刪除'); leaveEditor();
       } catch (er) { console.warn(er); $('editorWarn').textContent = '刪除失敗，請稍後再試'; }
     };
 
