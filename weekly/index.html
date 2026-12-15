@@ -193,8 +193,24 @@
     .warn { color: var(--red); font-size: 13px; font-weight: 700; margin-top: 8px; }
 
     /* 結果 */
-    .score-card { text-align: center; }
-    .score-big { font-size: 46px; font-weight: 700; line-height: 1.1; margin: 6px 0; }
+    .score-card { text-align: center; padding: 22px 20px 18px; }
+    .score-label { font-size: 14px; font-weight: 700; color: var(--ink-2); }
+    .score-big { font-size: 64px; font-weight: 700; line-height: 1.05; margin: 4px 0 2px; letter-spacing: -.02em; min-height: 68px; display: flex; align-items: center; justify-content: center; }
+    .score-big .score-of { font-size: 22px; color: var(--muted); margin-left: 4px; letter-spacing: 0; align-self: flex-end; margin-bottom: 10px; }
+    .score-big.good { color: var(--green-dark); }
+    .score-big.ok { color: var(--orange-dark); }
+    .score-big.low { color: var(--red-dark); }
+    .score-msg { font-size: 15px; font-weight: 700; margin-bottom: 12px; }
+    .score-bar { height: 12px; border: 2px solid var(--ink); border-radius: 9999px; background: #fff; overflow: hidden; margin: 0 auto 16px; max-width: 360px; }
+    .score-bar > div { height: 100%; border-radius: 9999px; }
+    .score-bar .good { background: var(--green); }
+    .score-bar .ok { background: var(--orange); }
+    .score-bar .low { background: var(--red); }
+    .score-lines { max-width: 360px; margin: 0 auto; text-align: left; border-top: 1.5px solid var(--line); }
+    .score-line { display: flex; align-items: center; gap: 10px; padding: 10px 2px; border-bottom: 1.5px solid var(--line); font-size: 14px; }
+    .score-line .sl-name { font-weight: 700; }
+    .score-line .sl-val { margin-left: auto; font-weight: 700; text-align: right; }
+    .big-spin { width: 34px; height: 34px; border-width: 4px; }
     .score-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 14px; text-align: left; }
     .explain { margin-top: 12px; border-top: 2px dashed rgba(31,59,56,.18); padding-top: 12px; font-size: 14px; }
     .explain-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
@@ -533,16 +549,24 @@
       p.querySelector('.portal-label').textContent = state.isAdmin ? '出題者模式' : '登入口';
     }
 
+    // 計分：選擇題每題配分（預設 2 分）＋申論題配分，換算成 100 分
+    function mcqPointsOf(set) { const n = Number(set.mcqPoints); return n > 0 ? n : 2; }
+    function computeScore(set, rec) {
+      const mcq = set.mcq || [], essays = set.essays || [];
+      const pts = mcqPointsOf(set);
+      const mcqCorrect = rec ? rec.mcqCorrect || 0 : 0;
+      const mcqGot = mcqCorrect * pts, mcqFull = mcq.length * pts;
+      const essayGot = essays.reduce((sum, q) => sum + (rec?.essays?.[q.id]?.ai?.score || 0), 0);
+      const essayFull = essays.reduce((sum, q) => sum + (Number(q.score) || 0), 0);
+      const got = mcqGot + essayGot, full = mcqFull + essayFull;
+      const pct = full ? Math.round((got / full) * 100) : 0;
+      return { mcqCorrect, mcqN: mcq.length, pts, mcqGot, mcqFull, essayGot: Math.round(essayGot * 10) / 10, essayFull, got: Math.round(got * 10) / 10, full, pct };
+    }
     // 某一科的狀態：寫過顯示分數，沒寫顯示「開始」
     function scoreText(set) {
       const r = state.results[set.id];
       if (!r) return '';
-      const mcqN = (set.mcq || []).length;
-      if (mcqN) return `${r.mcqCorrect || 0}/${mcqN}`;
-      const essays = set.essays || [];
-      const got = essays.reduce((sum, q) => sum + (r.essays?.[q.id]?.ai?.score || 0), 0);
-      const full = essays.reduce((sum, q) => sum + (Number(q.score) || 0), 0);
-      return `${Math.round(got * 10) / 10}/${full}`;
+      return `${computeScore(set, r).pct} 分`;
     }
     function countText(set) {
       const parts = [];
@@ -894,9 +918,10 @@
       const rec = s && state.results[s.id];
       if (!s || !rec) return goHome();
       const mcq = s.mcq || [], essays = s.essays || [];
-      const essayGot = essays.reduce((sum, q) => sum + (rec.essays?.[q.id]?.ai?.score || 0), 0);
-      const essayFull = essays.reduce((sum, q) => sum + (Number(q.score) || 0), 0);
+      const sc = computeScore(s, rec);
       const anyGrading = essays.some((q) => state.grading[q.id]);
+      const tier = sc.pct >= 80 ? 'good' : sc.pct >= 60 ? 'ok' : 'low';
+      const msg = tier === 'good' ? '表現很棒！🎉' : tier === 'ok' ? '不錯喔，再加把勁！' : '多複習幾次就會進步！';
 
       let html = `
         <div class="quiz-head">
@@ -905,12 +930,21 @@
         </div>
         ${stepsBar(3)}
         <div class="card score-card">
-          <div class="small muted">這週成績</div>
-          <div class="score-row">
-            ${mcq.length ? `<div class="stat green"><div class="label">選擇題</div><div class="num">${rec.mcqCorrect || 0} / ${mcq.length}</div></div>` : ''}
-            ${essays.length ? `<div class="stat blue"><div class="label">申論題</div><div class="num">${anyGrading ? '<span class="spinner"></span>' : `${Math.round(essayGot * 10) / 10} / ${essayFull}`}</div></div>` : ''}
+          <div class="score-label">總分</div>
+          ${anyGrading ? `
+            <div class="score-big"><span class="spinner big-spin"></span></div>
+            <div class="score-msg muted">申論題 AI 批改中…</div>
+          ` : `
+            <div class="score-big ${tier}">${sc.pct}<span class="score-of"> / 100</span></div>
+            <div class="score-msg">${msg}</div>
+            <div class="score-bar"><div class="${tier}" style="width:${sc.pct}%"></div></div>
+          `}
+          <div class="score-lines">
+            ${mcq.length ? `<div class="score-line"><span class="dot" style="background:var(--green)"></span><span class="sl-name">選擇題</span><span class="sl-val">答對 ${sc.mcqCorrect} / ${sc.mcqN} 題<span class="muted"> · ${sc.mcqGot} / ${sc.mcqFull} 分</span></span></div>` : ''}
+            ${essays.length ? `<div class="score-line"><span class="dot" style="background:var(--blue)"></span><span class="sl-name">申論題</span><span class="sl-val">${anyGrading ? '<span class="spinner"></span>' : `${sc.essayGot} / ${sc.essayFull} 分`}</span></div>` : ''}
           </div>
-          <div class="small muted" style="margin-top:12px">${esc(new Date(rec.submittedAt).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }))} 作答</div>
+          ${!anyGrading && sc.full !== 100 ? `<div class="small muted" style="margin-top:8px">原始分數 ${sc.got} / ${sc.full}，已換算成 100 分</div>` : ''}
+          <div class="small muted" style="margin-top:6px">${esc(new Date(rec.submittedAt).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }))} 作答</div>
         </div>`;
 
       if (mcq.length) {
@@ -1045,6 +1079,8 @@
         </div>
 
         <div class="section-title">選擇題（${e.mcq.length} 題）</div>
+        <div class="grid2"><div class="field"><label>選擇題每題配分</label><input type="number" min="0.5" step="0.5" value="${esc(mcqPointsOf(e))}" oninput="editField('mcqPoints', this.value)" /></div></div>
+        <div class="small muted" style="margin:-4px 0 12px">總分會換算成 100 分。例如選擇 25 題 × 2 分 + 申論 50 分 = 100 分。</div>
         ${e.mcq.map((q, i) => `
           <div class="edit-q">
             <div class="edit-q-head"><span class="tag green">選擇 ${i + 1}</span><button class="btn small ghost danger" type="button" onclick="removeQ('mcq', ${i})">刪除</button></div>
@@ -1077,7 +1113,7 @@
         </div>`;
     }
 
-    window.editField = function (k, v) { state.editing[k] = k === 'week' ? Number(v) || '' : v; };
+    window.editField = function (k, v) { state.editing[k] = k === 'week' || k === 'mcqPoints' ? Number(v) || '' : v; };
     // 換週次時，若那週已經有其他科，日期自動帶過來
     window.editWeek = function (v) {
       const e = state.editing;
