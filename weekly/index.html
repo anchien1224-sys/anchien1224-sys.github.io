@@ -1,0 +1,1147 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>每週一練</title>
+  <link rel="icon" type="image/png" href="../icon.png" />
+  <link rel="apple-touch-icon" href="../icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="每週一練" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Huninn&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --ink: #1F3B38; --ink-2: #4B5F5B; --muted: #7D8B87;
+      --cream: #FBF7EC; --paper: #FFFDF7; --line: #E8DFCB;
+      --orange: #EE8A5C; --orange-dark: #C4612F; --orange-soft: #FDEBDF;
+      --green: #3A9E64; --green-dark: #2F6B47; --green-soft: #E3F4E8;
+      --blue: #4A93C9; --blue-dark: #2F5F86; --blue-soft: #E4F0FA;
+      --red: #D2474F; --red-dark: #9A2E35; --red-soft: #FBE5E5;
+      --hard: 0 4px 0 var(--ink); --hard-card: 4px 6px 0 var(--ink);
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body {
+      min-height: 100vh; background: var(--cream); color: var(--ink);
+      font-family: 'Huninn', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased; letter-spacing: .01em; line-height: 1.6;
+    }
+    button, input, select, textarea { font-family: inherit; color: inherit; }
+    .hidden { display: none !important; }
+    .wrap { max-width: 820px; margin: 0 auto; padding: 0 16px 60px; }
+
+    /* 頂部列 */
+    header.top {
+      position: sticky; top: 0; z-index: 20; background: rgba(251, 247, 236, .94);
+      backdrop-filter: blur(6px); border-bottom: 1.5px solid rgba(31, 59, 56, .1);
+    }
+    .top-inner { max-width: 820px; margin: 0 auto; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; cursor: pointer; }
+    .brand-icon {
+      width: 38px; height: 38px; border-radius: 12px; border: 2.5px solid var(--ink); background: var(--green-soft);
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .brand h1 { margin: 0; font-size: 18px; font-weight: 700; white-space: nowrap; }
+    .top-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+    /* 按鈕 */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      height: 40px; padding: 0 16px; border-radius: 9999px; border: 2.5px solid var(--ink);
+      background: #fff; font-size: 14px; font-weight: 700; cursor: pointer; text-decoration: none; color: var(--ink);
+      white-space: nowrap; transition: transform .08s ease, box-shadow .08s ease, background-color .15s ease;
+    }
+    .btn:hover { background: #F4ECD9; }
+    .btn.primary { background: var(--orange); box-shadow: var(--hard); }
+    .btn.primary:hover { background: #F29A70; }
+    .btn.primary:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+    .btn.big { height: 52px; font-size: 17px; padding: 0 26px; }
+    .btn.block { width: 100%; }
+    .btn.small { height: 34px; padding: 0 12px; font-size: 13px; }
+    .btn.ghost { border-color: transparent; background: transparent; }
+    .btn.ghost:hover { background: rgba(31, 59, 56, .06); }
+    .btn.danger { color: var(--red); }
+    .btn[disabled] { opacity: .5; cursor: default; box-shadow: none; transform: none; }
+    .icon-btn { width: 40px; padding: 0; }
+    .link-btn { background: none; border: 0; padding: 0; font-size: 13px; font-weight: 700; color: var(--orange-dark); cursor: pointer; }
+    .link-btn:hover { text-decoration: underline; }
+    .link-btn[disabled] { opacity: .5; cursor: default; text-decoration: none; }
+    .user-pill {
+      display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 6px 0 4px;
+      border: 2.5px solid var(--ink); border-radius: 9999px; background: #fff; font-size: 13px; font-weight: 700;
+    }
+    .user-pill img { width: 28px; height: 28px; border-radius: 9999px; object-fit: cover; }
+    .user-pill .logout { border: 0; background: none; color: var(--red); font-weight: 700; font-size: 13px; cursor: pointer; padding: 0 6px; }
+    .admin-pill { background: var(--orange); box-shadow: var(--hard); }
+
+    /* 卡片、標籤 */
+    .card { background: var(--paper); border: 2.5px solid var(--ink); border-radius: 24px; box-shadow: var(--hard-card); padding: 20px; }
+    .card.flat { box-shadow: none; }
+    .tag {
+      display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700;
+      padding: 3px 11px; border-radius: 9999px; border: 2px solid var(--ink); background: #fff; white-space: nowrap;
+    }
+    .tag.orange { background: var(--orange-soft); }
+    .tag.green { background: var(--green-soft); color: var(--green-dark); }
+    .tag.blue { background: var(--blue-soft); color: var(--blue-dark); }
+    .tag.red { background: var(--red-soft); color: var(--red-dark); }
+    .tag.gray { background: #F1ECE0; color: var(--ink-2); }
+    .muted { color: var(--muted); }
+    .small { font-size: 13px; }
+    .section-title { font-size: 16px; font-weight: 700; margin: 30px 0 12px; display: flex; align-items: center; gap: 8px; }
+    .section-title::before { content: ''; width: 5px; height: 18px; border-radius: 9999px; background: var(--orange); }
+
+    /* 本週卡片 */
+    .hero { margin-top: 22px; }
+    .hero-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .deadline { font-size: 13px; font-weight: 700; color: var(--orange-dark); }
+    .hero h2 { margin: 12px 0 2px; font-size: 24px; line-height: 1.35; }
+    .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 16px 0; }
+    .stat { border: 2px solid var(--ink); border-radius: 16px; padding: 10px 14px; }
+    .stat.green { background: var(--green-soft); }
+    .stat.blue { background: var(--blue-soft); }
+    .stat .label { font-size: 12px; font-weight: 700; }
+    .stat.green .label { color: var(--green-dark); }
+    .stat.blue .label { color: var(--blue-dark); }
+    .stat .num { font-size: 22px; font-weight: 700; }
+    .steps { display: flex; align-items: center; gap: 6px; margin: 4px 0 18px; font-size: 12px; font-weight: 700; }
+    .steps .s { border: 2px solid var(--ink); border-radius: 9999px; padding: 3px 10px; background: #fff; white-space: nowrap; }
+    .steps .s.on { background: var(--orange); }
+    .steps .s.done { background: var(--green-soft); color: var(--green-dark); }
+    .steps .bar { flex: 1; height: 2px; background: #D9CDB4; min-width: 10px; }
+    .done-box { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      background: var(--green-soft); border: 2px solid var(--ink); border-radius: 16px; padding: 12px 14px; margin-bottom: 14px; }
+    .note { margin-top: 12px; text-align: center; font-size: 12px; color: var(--muted); }
+
+    /* 往期列表 */
+    .list { background: #fff; border: 2.5px solid var(--ink); border-radius: 20px; overflow: hidden; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 16px; border-bottom: 1.5px solid var(--line); cursor: pointer; }
+    .row:last-child { border-bottom: 0; }
+    .row:hover { background: #FBF5E6; }
+    .row-title { font-weight: 700; }
+    .row-sub { font-size: 12px; color: var(--muted); }
+    .empty { text-align: center; padding: 34px 16px; color: var(--ink-2); }
+    .empty .big { font-size: 40px; }
+
+    /* 作答 */
+    .quiz-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 20px 0 14px; flex-wrap: wrap; }
+    .quiz-head h2 { margin: 0; font-size: 20px; }
+    .q { margin-bottom: 18px; }
+    .q-num { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 13px; font-weight: 700; color: var(--ink-2); }
+    .q-text { font-size: 16px; white-space: pre-wrap; word-break: break-word; margin-bottom: 12px; }
+    .opts { display: grid; gap: 8px; }
+    .opt {
+      display: flex; gap: 10px; align-items: flex-start; text-align: left; width: 100%;
+      border: 2.5px solid var(--ink); border-radius: 16px; background: #fff; padding: 10px 12px; cursor: pointer; font-size: 15px;
+      transition: background-color .12s ease;
+    }
+    .opt:hover { background: #FBF5E6; }
+    .opt .k {
+      width: 26px; height: 26px; border-radius: 9999px; border: 2px solid var(--ink); flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; background: #fff;
+    }
+    .opt.sel { background: var(--orange-soft); }
+    .opt.sel .k { background: var(--orange); }
+    .opt.right { background: var(--green-soft); }
+    .opt.right .k { background: var(--green); color: #fff; }
+    .opt.wrong { background: var(--red-soft); }
+    .opt.wrong .k { background: var(--red); color: #fff; }
+    .opt[disabled] { cursor: default; }
+    .opt[disabled]:hover { background: inherit; }
+    textarea.answer, .field textarea, .field input, .field select {
+      width: 100%; border: 2.5px solid var(--ink); border-radius: 16px; background: #fff; padding: 10px 12px; font-size: 15px; line-height: 1.6;
+    }
+    textarea.answer { min-height: 180px; resize: vertical; }
+    textarea:focus, input:focus, select:focus { outline: none; box-shadow: 0 0 0 3px rgba(238, 138, 92, .35); }
+    .photos { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .photo { position: relative; width: 74px; height: 74px; border: 2px solid var(--ink); border-radius: 12px; overflow: hidden; background: #fff; }
+    .photo img { width: 100%; height: 100%; object-fit: cover; }
+    .photo button { position: absolute; top: 2px; right: 2px; width: 22px; height: 22px; border-radius: 9999px; border: 0; background: rgba(31,59,56,.8); color: #fff; cursor: pointer; font-size: 13px; line-height: 1; }
+    .sticky-foot { position: sticky; bottom: 0; padding: 12px 0 16px; background: linear-gradient(rgba(251,247,236,0), var(--cream) 30%); display: flex; gap: 10px; }
+    .sticky-foot .btn { flex: 1; }
+    .warn { color: var(--red); font-size: 13px; font-weight: 700; margin-top: 8px; }
+
+    /* 結果 */
+    .score-card { text-align: center; }
+    .score-big { font-size: 46px; font-weight: 700; line-height: 1.1; margin: 6px 0; }
+    .score-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 14px; text-align: left; }
+    .explain { margin-top: 12px; border-top: 2px dashed rgba(31,59,56,.18); padding-top: 12px; font-size: 14px; }
+    .explain-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+    .explain-head b { font-size: 13px; }
+    .explain-body { white-space: pre-wrap; word-break: break-word; color: var(--ink-2); }
+    .feedback { background: var(--blue-soft); border: 2px solid var(--ink); border-radius: 16px; padding: 12px 14px; margin-top: 12px; }
+    .feedback .fb-score { font-size: 20px; font-weight: 700; }
+    .your-answer { background: #fff; border: 2px solid var(--line); border-radius: 14px; padding: 10px 12px; white-space: pre-wrap; word-break: break-word; font-size: 14px; color: var(--ink-2); }
+    details.ref { margin-top: 10px; font-size: 14px; }
+    details.ref summary { cursor: pointer; font-weight: 700; color: var(--orange-dark); }
+    .spinner { display: inline-block; width: 14px; height: 14px; border: 2.5px solid rgba(31,59,56,.25); border-top-color: var(--ink); border-radius: 9999px; animation: spin .8s linear infinite; vertical-align: -2px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* 編輯器 */
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 5px; }
+    .field textarea { min-height: 84px; resize: vertical; }
+    .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .opt-input { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+    .opt-input .k { width: 28px; height: 28px; flex-shrink: 0; border-radius: 9999px; border: 2px solid var(--ink); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; background: #fff; }
+    .opt-input input { flex: 1; border: 2.5px solid var(--ink); border-radius: 9999px; padding: 8px 14px; font-size: 14px; background: #fff; }
+    .edit-q { border: 2.5px solid var(--ink); border-radius: 20px; padding: 14px; margin-bottom: 14px; background: #fff; }
+    .edit-q-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .switch { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 14px; cursor: pointer; user-select: none; }
+    .switch input { width: 20px; height: 20px; accent-color: var(--orange); }
+
+    /* 視窗與提示 */
+    .overlay { position: fixed; inset: 0; background: rgba(31, 59, 56, .45); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+    .modal { width: 100%; max-width: 420px; }
+    .modal h3 { margin: 0 0 6px; font-size: 18px; }
+    .toast {
+      position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 60;
+      background: var(--ink); color: #fff; padding: 12px 18px; border-radius: 9999px; font-size: 14px; font-weight: 700; max-width: 90vw; text-align: center;
+    }
+    @media (max-width: 560px) {
+      .portal-label, .login-label { display: none; }
+      .btn.portal { width: 40px; padding: 0; }
+      .user-pill .uname { display: none; }
+      .hero h2 { font-size: 21px; }
+      .grid2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="top-inner">
+      <div class="brand" onclick="goHome()">
+        <div class="brand-icon">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="3"/><path stroke-linecap="round" d="M8 3v4M16 3v4M4 10h16M9 15l2 2 4-4"/></svg>
+        </div>
+        <h1>每週一練</h1>
+      </div>
+      <div class="top-actions">
+        <a id="portalBtn" class="btn portal" href="/" title="回到登入口">
+          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 11.5 12 4l9 7.5M5.5 9.5V20h13V9.5"/></svg>
+          <span class="portal-label">登入口</span>
+        </a>
+        <button id="loginBtn" class="btn" type="button" onclick="login()">
+          <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M21.6 12.23c0-.71-.06-1.4-.18-2.06H12v3.9h5.38a4.6 4.6 0 0 1-2 3.02v2.5h3.23c1.89-1.74 2.99-4.3 2.99-7.36z"/><path fill="#34A853" d="M12 22c2.7 0 4.96-.9 6.61-2.41l-3.23-2.5c-.9.6-2.05.96-3.38.96-2.6 0-4.81-1.76-5.6-4.12H3.06v2.58A9.99 9.99 0 0 0 12 22z"/><path fill="#FBBC05" d="M6.4 13.93A6.01 6.01 0 0 1 6.08 12c0-.67.11-1.32.32-1.93V7.49H3.06A9.99 9.99 0 0 0 2 12c0 1.61.39 3.13 1.06 4.51l3.34-2.58z"/><path fill="#EA4335" d="M12 5.95c1.47 0 2.79.5 3.83 1.5l2.87-2.87C16.95 2.95 14.7 2 12 2A9.99 9.99 0 0 0 3.06 7.49l3.34 2.58C7.19 7.71 9.4 5.95 12 5.95z"/></svg>
+          <span class="login-label">登入</span>
+        </button>
+        <div id="userPill" class="user-pill hidden">
+          <img id="userAvatar" alt="" referrerpolicy="no-referrer" />
+          <span id="userName" class="uname"></span>
+          <button class="logout" type="button" onclick="logout()">登出</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap" id="app"></main>
+  <div id="modalRoot"></div>
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    // ====================== 基本設定 ======================
+    const OWNER_EMAIL = 'anchien1224@gmail.com';   // 出題者帳號（跟 Firestore 規則一致）
+    const ROLE_KEY = 'quiz_portal_role';            // 登入口選的身分
+    const GEMINI_KEY = 'gemini_api_key';            // 跟兩個刷題網站共用
+    const LOCAL_RESULTS_KEY = 'weekly_results_v1';  // 沒登入時的作答紀錄
+    const GRADE_MODEL = 'gemini-3.5-flash';
+    const EXPLAIN_MODEL = 'gemini-3.5-flash-lite';
+    const OPTION_KEYS = ['A', 'B', 'C', 'D'];
+
+    const state = {
+      ready: false,
+      user: null,
+      isAdmin: false,
+      sets: [],          // 所有題組
+      results: {},       // { weekId: 作答紀錄 }
+      view: 'home',      // home | quiz | result | editor
+      activeId: null,
+      step: 1,           // 作答步驟 1 選擇 / 2 申論
+      draft: null,       // 作答中的內容
+      editing: null,     // 編輯中的題組
+      grading: {},       // { essayId: true }
+      explaining: {},    // { questionId: true }
+      showWarn: false,
+    };
+
+    // 由下方 module 填入（Firebase）
+    window.cloud = null;
+
+    // ====================== 小工具 ======================
+    const $ = (id) => document.getElementById(id);
+    function esc(v) {
+      if (v === null || v === undefined) return '';
+      return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+    function uid() { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); }
+    function todayStr() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+    function addDays(str, n) {
+      const [y, m, d] = str.split('-').map(Number);
+      const dt = new Date(y, m - 1, d + n);
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    }
+    function fmtDate(str) {
+      if (!str) return '';
+      const [y, m, d] = str.split('-').map(Number);
+      const w = '日一二三四五六'[new Date(y, m - 1, d).getDay()];
+      return `${m}/${d}（${w}）`;
+    }
+    function fmtShort(str) { if (!str) return ''; const [, m, d] = str.split('-').map(Number); return `${m}/${d}`; }
+    function daysLeft(endStr) {
+      if (!endStr) return null;
+      const [y, m, d] = endStr.split('-').map(Number);
+      const end = new Date(y, m - 1, d, 23, 59, 59);
+      return Math.ceil((end - new Date()) / 86400000);
+    }
+    function toast(msg) {
+      const t = $('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => t.classList.add('hidden'), 2600);
+    }
+    function stripMd(text) {
+      return String(text || '')
+        .replace(/^#{1,6}\s*/gm, '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/\*(.+?)\*/g, '$1')
+        .replace(/`([^`]+)`/g, '$1').replace(/^\s*[-*]\s+/gm, '• ').trim();
+    }
+
+    // ====================== 身分 ======================
+    function computeAdmin() {
+      let role = 'student';
+      try { role = localStorage.getItem(ROLE_KEY) || 'student'; } catch (e) {}
+      const u = state.user;
+      return role === 'admin' && !!u && u.email === OWNER_EMAIL && u.emailVerified === true;
+    }
+
+    // ====================== 題組 ======================
+    function visibleSets() {
+      const today = todayStr();
+      return state.sets
+        .filter((s) => state.isAdmin || (s.published && (s.startDate || '') <= today))
+        .sort((a, b) => (b.startDate || '').localeCompare(a.startDate || '') || (b.week || 0) - (a.week || 0));
+    }
+    function currentSet() {
+      const today = todayStr();
+      const live = state.sets.filter((s) => s.published && (s.startDate || '') <= today);
+      const inRange = live.filter((s) => !s.endDate || s.endDate >= today);
+      const pick = (inRange.length ? inRange : live).sort((a, b) => (b.startDate || '').localeCompare(a.startDate || ''));
+      return pick[0] || null;
+    }
+    function findSet(id) { return state.sets.find((s) => s.id === id) || null; }
+
+    // ====================== 作答紀錄 ======================
+    function loadLocalResults() {
+      try { return JSON.parse(localStorage.getItem(LOCAL_RESULTS_KEY) || '{}') || {}; } catch (e) { return {}; }
+    }
+    function saveLocalResults() {
+      try { localStorage.setItem(LOCAL_RESULTS_KEY, JSON.stringify(state.results)); } catch (e) {}
+    }
+    async function persistResult(rec) {
+      state.results[rec.weekId] = rec;
+      if (state.user && window.cloud) {
+        try { await window.cloud.saveResult(state.user.uid, rec); }
+        catch (e) { console.warn('雲端儲存失敗', e); toast('雲端儲存失敗，已先存在這台裝置'); saveLocalResults(); }
+      } else {
+        saveLocalResults();
+      }
+    }
+
+    // ====================== Gemini ======================
+    function getKey() { try { return (localStorage.getItem(GEMINI_KEY) || '').trim(); } catch (e) { return ''; } }
+    function askKey() {
+      return new Promise((resolve) => {
+        $('modalRoot').innerHTML = `
+          <div class="overlay">
+            <div class="card modal">
+              <h3>設定 Gemini API Key</h3>
+              <p class="small muted" style="margin:0 0 12px">AI 批改和解析需要 Google 的 Gemini API Key。到 Google AI Studio 免費申請，貼在下面就好；只會存在這台裝置，兩個刷題網站也會一起用。</p>
+              <div class="field"><input id="keyInput" type="password" placeholder="AIza..." autocomplete="off" /></div>
+              <div style="display:flex;gap:10px;justify-content:flex-end">
+                <button class="btn" type="button" id="keyCancel">取消</button>
+                <button class="btn primary" type="button" id="keyOk">儲存</button>
+              </div>
+            </div>
+          </div>`;
+        const close = (val) => { $('modalRoot').innerHTML = ''; resolve(val); };
+        $('keyCancel').onclick = () => close('');
+        $('keyOk').onclick = () => {
+          const v = $('keyInput').value.trim();
+          if (!v) { $('keyInput').focus(); return; }
+          try { localStorage.setItem(GEMINI_KEY, v); } catch (e) {}
+          close(v);
+        };
+        setTimeout(() => $('keyInput') && $('keyInput').focus(), 50);
+      });
+    }
+    async function ensureKey() { return getKey() || await askKey(); }
+
+    async function callGemini(model, payload) {
+      const key = await ensureKey();
+      if (!key) throw new Error('NO_KEY');
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
+      let lastErr = null;
+      for (let i = 0; i < 3; i++) {
+        try {
+          const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+          if (res.ok) return await res.json();
+          const body = await res.text();
+          lastErr = new Error(`HTTP ${res.status} ${body.slice(0, 120)}`);
+          if (res.status === 400 || res.status === 401 || res.status === 403) break;
+        } catch (e) { lastErr = e; }
+        await new Promise((r) => setTimeout(r, 800 * (i + 1)));
+      }
+      throw lastErr || new Error('AI 服務無法連線');
+    }
+    function aiErrorMsg(err) {
+      const m = (err && err.message) || '';
+      if (m === 'NO_KEY') return '沒有 API Key，先略過 AI';
+      if (m.includes('API key') || m.includes('400') || m.includes('403')) return 'API Key 好像不對，請到 Google AI Studio 確認';
+      if (m.includes('429')) return 'AI 太忙了，等一下再試';
+      return 'AI 暫時無法使用，等一下再試';
+    }
+
+    async function gradeEssay(q, answer) {
+      const system = `你是台灣國家考試的閱卷委員，請依題目、配分與參考答案，公正地批改考生的申論題作答（可能包含文字與手寫照片）。
+規定：全程繁體中文；語氣親切但直接；不要用 Markdown 符號。
+只回傳 JSON，欄位：
+- "score"：數字，0 到 ${q.score} 之間
+- "comment"：字串，固定三段，每段 1 到 3 行：
+【得分亮點】
+【待改進處】
+【修正建議】
+全部 250 字以內。`;
+      const parts = [{ text: `【題目】（配分 ${q.score} 分）\n${q.prompt}\n\n【參考答案】\n${q.reference || '無提供，請依專業知識評斷'}\n\n【考生作答】\n${answer.text || '（沒有文字，請看附圖）'}` }];
+      (answer.images || []).forEach((img) => parts.push({ inlineData: { mimeType: img.mimeType, data: img.data } }));
+      const data = await callGemini(GRADE_MODEL, {
+        contents: [{ role: 'user', parts }],
+        systemInstruction: { parts: [{ text: system }] },
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: { type: 'OBJECT', properties: { score: { type: 'NUMBER' }, comment: { type: 'STRING' } }, required: ['score', 'comment'] },
+        },
+      });
+      const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      let parsed;
+      try { parsed = JSON.parse(raw.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim()); }
+      catch (e) {
+        const m = raw.match(/"score"\s*:\s*(\d+(?:\.\d+)?)/);
+        parsed = { score: m ? parseFloat(m[1]) : 0, comment: raw };
+      }
+      const s = Number(parsed.score);
+      return { score: Math.min(Math.max(0, isNaN(s) ? 0 : Math.round(s * 10) / 10), Number(q.score) || 0), comment: stripMd(parsed.comment || raw) };
+    }
+
+    async function explainMcq(q) {
+      const others = OPTION_KEYS.filter((k) => q.options && q.options[k] && k !== q.answer);
+      const prompt = [
+        '你是台灣國考補習班老師，請幫這道選擇題寫一段「精簡好懂」的解析。',
+        '規定：全程繁體中文；純文字，不要 Markdown 符號；不要打招呼、不要舉生活比喻；用詞白話；全部 150 字以內。',
+        '固定輸出三行：',
+        `答案：${q.answer}，因為（一句話說出關鍵觀念或法條）`,
+        `其他選項：${others.map((k) => `${k} 錯在（幾個字）`).join('；')}`,
+        '記法：（一句好記的口訣）',
+        `題目：${q.prompt}`,
+        `選項：\n${OPTION_KEYS.filter((k) => q.options && q.options[k]).map((k) => `(${k}) ${q.options[k]}`).join('\n')}`,
+        `正確答案：${q.answer}`,
+      ].join('\n');
+      const data = await callGemini(EXPLAIN_MODEL, { contents: [{ role: 'user', parts: [{ text: prompt }] }] });
+      return stripMd(data?.candidates?.[0]?.content?.parts?.[0]?.text || '');
+    }
+
+    // ====================== 畫面：首頁 ======================
+    function render() {
+      updateHeader();
+      const app = $('app');
+      if (!state.ready) { app.innerHTML = `<div class="empty" style="margin-top:40px"><span class="spinner"></span> 載入中…</div>`; return; }
+      if (state.view === 'quiz') return renderQuiz(app);
+      if (state.view === 'result') return renderResult(app);
+      if (state.view === 'editor') return renderEditor(app);
+      renderHome(app);
+    }
+
+    function updateHeader() {
+      const u = state.user;
+      $('loginBtn').classList.toggle('hidden', !!u);
+      $('userPill').classList.toggle('hidden', !u);
+      if (u) {
+        $('userName').textContent = u.displayName || u.email || '';
+        const av = $('userAvatar');
+        if (u.photoURL) { av.src = u.photoURL; av.style.display = ''; } else { av.style.display = 'none'; }
+      }
+      const p = $('portalBtn');
+      p.classList.toggle('admin-pill', state.isAdmin);
+      p.querySelector('.portal-label').textContent = state.isAdmin ? '出題者模式' : '登入口';
+    }
+
+    function resultBadge(set) {
+      const r = state.results[set.id];
+      if (!r) return `<span class="tag red">未作答</span>`;
+      const mcqTotal = (set.mcq || []).length;
+      const parts = [];
+      if (mcqTotal) parts.push(`選擇 ${r.mcqCorrect || 0}/${mcqTotal}`);
+      const essays = set.essays || [];
+      if (essays.length) {
+        const got = essays.reduce((sum, q) => sum + (r.essays?.[q.id]?.ai?.score || 0), 0);
+        const full = essays.reduce((sum, q) => sum + (Number(q.score) || 0), 0);
+        parts.push(`申論 ${Math.round(got * 10) / 10}/${full}`);
+      }
+      return `<span class="tag green">${esc(parts.join(' · ') || '已完成')}</span>`;
+    }
+
+    function renderHome(app) {
+      const cur = currentSet();
+      const list = visibleSets().filter((s) => !cur || s.id !== cur.id);
+      let html = '';
+
+      if (state.isAdmin) {
+        html += `
+          <div class="card flat" style="margin-top:22px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:var(--orange-soft)">
+            <div><b>✏️ 出題者模式</b><div class="small muted">可以新增、編輯每週題目。草稿只有妳看得到。</div></div>
+            <button class="btn primary" type="button" onclick="openEditor()">＋ 出新的一週</button>
+          </div>`;
+      }
+
+      if (!cur) {
+        html += `
+          <div class="card hero empty">
+            <div class="big">🗓️</div>
+            <div style="font-weight:700;font-size:18px;margin:6px 0">這週的題目還沒出來</div>
+            <div class="small">晚點再回來看看吧！</div>
+          </div>`;
+      } else {
+        html += renderHero(cur);
+      }
+
+      html += `<div class="section-title">${state.isAdmin ? '所有週次（含草稿）' : '往期題目'}</div>`;
+      if (!list.length) {
+        html += `<div class="list"><div class="empty small">還沒有往期題目</div></div>`;
+      } else {
+        html += `<div class="list">${list.map((s) => `
+          <div class="row" onclick="openSet('${esc(s.id)}')">
+            <div style="min-width:0">
+              <div class="row-title">第 ${esc(s.week)} 週 · ${esc(s.title)}</div>
+              <div class="row-sub">${esc(fmtShort(s.startDate))} – ${esc(fmtShort(s.endDate))} · 選擇 ${(s.mcq || []).length} 題 · 申論 ${(s.essays || []).length} 題</div>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;flex-shrink:0">
+              ${state.isAdmin && !s.published ? '<span class="tag gray">草稿</span>' : ''}
+              ${state.isAdmin && s.published && (s.startDate || '') > todayStr() ? '<span class="tag blue">預約</span>' : ''}
+              ${state.isAdmin ? `<button class="btn small" type="button" onclick="event.stopPropagation();openEditor('${esc(s.id)}')">編輯</button>` : resultBadge(s)}
+            </div>
+          </div>`).join('')}</div>`;
+      }
+
+      if (!state.user) {
+        html += `<p class="note">沒登入也能作答，只是紀錄只會存在這台裝置。登入後就能跨裝置保留。</p>`;
+      }
+      app.innerHTML = html;
+    }
+
+    function renderHero(s) {
+      const r = state.results[s.id];
+      const left = daysLeft(s.endDate);
+      const deadline = left === null ? '' : left < 0 ? '已截止，仍可練習' : left === 0 ? '今天截止' : `剩 ${left} 天截止`;
+      const mcqN = (s.mcq || []).length, essN = (s.essays || []).length;
+      return `
+        <div class="card hero">
+          <div class="hero-top">
+            <span class="tag orange">第 ${esc(s.week)} 週</span>
+            <span class="deadline">⏰ ${esc(deadline)}</span>
+          </div>
+          <h2>${esc(s.title)}</h2>
+          <div class="small muted">${esc(fmtDate(s.startDate))} ～ ${esc(fmtDate(s.endDate))}</div>
+          ${s.note ? `<div class="small" style="margin-top:8px;white-space:pre-wrap">${esc(s.note)}</div>` : ''}
+          <div class="stats">
+            <div class="stat green"><div class="label">選擇題</div><div class="num">${mcqN} 題</div></div>
+            <div class="stat blue"><div class="label">申論題</div><div class="num">${essN} 題</div></div>
+          </div>
+          ${r ? `
+            <div class="done-box">
+              <div><b>這週寫完了 🎉</b><div class="small">${resultBadge(s)}</div></div>
+              <button class="btn small" type="button" onclick="openSet('${esc(s.id)}')">看解析</button>
+            </div>
+            <button class="btn block" type="button" onclick="startQuiz('${esc(s.id)}')">重新作答</button>
+          ` : `
+            <div class="steps">
+              <span class="s on">1 選擇</span><span class="bar"></span>
+              <span class="s">2 申論</span><span class="bar"></span>
+              <span class="s">3 解析</span>
+            </div>
+            <button class="btn primary big block" type="button" onclick="startQuiz('${esc(s.id)}')">開始本週練習</button>
+          `}
+        </div>`;
+    }
+
+    // ====================== 畫面：作答 ======================
+    window.goHome = function () {
+      state.view = 'home'; state.activeId = null; state.draft = null; state.showWarn = false;
+      render(); window.scrollTo(0, 0);
+    };
+    window.openSet = function (id) {
+      if (state.results[id]) { state.activeId = id; state.view = 'result'; render(); window.scrollTo(0, 0); }
+      else startQuiz(id);
+    };
+    window.startQuiz = function (id) {
+      const s = findSet(id);
+      if (!s) return;
+      state.activeId = id;
+      state.draft = { mcq: {}, essays: {} };
+      (s.essays || []).forEach((q) => { state.draft.essays[q.id] = { text: '', images: [] }; });
+      state.step = (s.mcq || []).length ? 1 : 2;
+      state.view = 'quiz'; state.showWarn = false;
+      render(); window.scrollTo(0, 0);
+    };
+
+    function stepsBar(step) {
+      const cls = (n) => (n < step ? 's done' : n === step ? 's on' : 's');
+      return `<div class="steps"><span class="${cls(1)}">1 選擇</span><span class="bar"></span><span class="${cls(2)}">2 申論</span><span class="bar"></span><span class="${cls(3)}">3 解析</span></div>`;
+    }
+
+    function renderQuiz(app) {
+      const s = findSet(state.activeId);
+      if (!s) return goHome();
+      const d = state.draft;
+      let html = `
+        <div class="quiz-head">
+          <h2>第 ${esc(s.week)} 週 · ${esc(s.title)}</h2>
+          <button class="btn small ghost" type="button" onclick="leaveQuiz()">✕ 離開</button>
+        </div>
+        ${stepsBar(state.step)}`;
+
+      if (state.step === 1) {
+        const mcq = s.mcq || [];
+        const answered = mcq.filter((q) => d.mcq[q.id]).length;
+        html += mcq.map((q, i) => `
+          <div class="card q" id="q-${esc(q.id)}">
+            <div class="q-num"><span class="tag green">選擇 ${i + 1}</span></div>
+            <div class="q-text">${esc(q.prompt)}</div>
+            <div class="opts">
+              ${OPTION_KEYS.filter((k) => q.options && q.options[k]).map((k) => `
+                <button type="button" class="opt ${d.mcq[q.id] === k ? 'sel' : ''}" onclick="pickOpt('${esc(q.id)}','${k}')">
+                  <span class="k">${k}</span><span>${esc(q.options[k])}</span>
+                </button>`).join('')}
+            </div>
+          </div>`).join('');
+        html += `
+          ${state.showWarn && answered < mcq.length ? `<div class="warn" style="text-align:center">還有 ${mcq.length - answered} 題沒選喔，確定要繼續就再按一次</div>` : ''}
+          <div class="sticky-foot">
+            <button class="btn primary big" type="button" onclick="nextStep()">${(s.essays || []).length ? '下一步：申論題' : '送出，看解析'}（${answered}/${mcq.length}）</button>
+          </div>`;
+      } else {
+        const essays = s.essays || [];
+        html += essays.map((q, i) => {
+          const a = d.essays[q.id] || { text: '', images: [] };
+          return `
+            <div class="card q">
+              <div class="q-num"><span class="tag blue">申論 ${i + 1}</span><span>配分 ${esc(q.score)} 分</span></div>
+              <div class="q-text">${esc(q.prompt)}</div>
+              <textarea class="answer" placeholder="在這裡寫下妳的答案…" oninput="typeEssay('${esc(q.id)}', this.value)">${esc(a.text)}</textarea>
+              <div style="display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap">
+                <label class="btn small" style="cursor:pointer">📷 上傳手寫照片
+                  <input type="file" accept="image/*" multiple class="hidden" onchange="addPhotos('${esc(q.id)}', this)" />
+                </label>
+                <span class="small muted">最多 3 張</span>
+              </div>
+              ${a.images.length ? `<div class="photos">${a.images.map((img, j) => `
+                <div class="photo"><img src="data:${img.mimeType};base64,${img.data}" alt="手寫作答 ${j + 1}" /><button type="button" onclick="removePhoto('${esc(q.id)}', ${j})" aria-label="移除">×</button></div>`).join('')}</div>` : ''}
+            </div>`;
+        }).join('');
+        const empty = essays.filter((q) => !(d.essays[q.id]?.text || '').trim() && !(d.essays[q.id]?.images || []).length).length;
+        html += `
+          ${state.showWarn && empty ? `<div class="warn" style="text-align:center">還有 ${empty} 題申論沒寫，沒寫的不會批改。確定要送出就再按一次</div>` : ''}
+          <div class="sticky-foot">
+            ${(s.mcq || []).length ? `<button class="btn big" type="button" onclick="prevStep()">上一步</button>` : ''}
+            <button class="btn primary big" type="button" onclick="submitQuiz()">送出，AI 批改</button>
+          </div>`;
+      }
+      app.innerHTML = html;
+    }
+
+    window.leaveQuiz = function () {
+      const d = state.draft;
+      const touched = d && (Object.keys(d.mcq).length || Object.values(d.essays).some((a) => a.text.trim() || a.images.length));
+      if (touched && !confirm('寫到一半，離開的話這次的作答不會保留，確定要離開嗎？')) return;
+      goHome();
+    };
+    window.pickOpt = function (qid, k) {
+      state.draft.mcq[qid] = k;
+      const y = window.scrollY;
+      render();
+      window.scrollTo(0, y);
+    };
+    window.typeEssay = function (qid, v) { state.draft.essays[qid].text = v; };
+    window.addPhotos = async function (qid, input) {
+      const files = Array.from(input.files || []);
+      const a = state.draft.essays[qid];
+      for (const f of files) {
+        if (a.images.length >= 3) { toast('每題最多 3 張照片'); break; }
+        try { a.images.push(await compressImage(f)); } catch (e) { toast('有一張照片讀不到'); }
+      }
+      const y = window.scrollY; render(); window.scrollTo(0, y);
+    };
+    window.removePhoto = function (qid, j) {
+      state.draft.essays[qid].images.splice(j, 1);
+      const y = window.scrollY; render(); window.scrollTo(0, y);
+    };
+    function compressImage(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = reject;
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = reject;
+          img.onload = () => {
+            const max = 1400;
+            const scale = Math.min(1, max / Math.max(img.width, img.height));
+            const c = document.createElement('canvas');
+            c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+            c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+            resolve({ mimeType: 'image/jpeg', data: c.toDataURL('image/jpeg', 0.82).split(',')[1] });
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+    window.nextStep = function () {
+      const s = findSet(state.activeId);
+      const mcq = s.mcq || [];
+      const missing = mcq.filter((q) => !state.draft.mcq[q.id]).length;
+      if (missing && !state.showWarn) { state.showWarn = true; const y = window.scrollY; render(); window.scrollTo(0, y); return; }
+      state.showWarn = false;
+      if (!(s.essays || []).length) return submitQuiz(true);
+      state.step = 2; render(); window.scrollTo(0, 0);
+    };
+    window.prevStep = function () { state.step = 1; state.showWarn = false; render(); window.scrollTo(0, 0); };
+
+    window.submitQuiz = async function (force) {
+      const s = findSet(state.activeId);
+      const d = state.draft;
+      const essays = s.essays || [];
+      const empty = essays.filter((q) => !(d.essays[q.id]?.text || '').trim() && !(d.essays[q.id]?.images || []).length).length;
+      if (empty && !state.showWarn && force !== true) { state.showWarn = true; const y = window.scrollY; render(); window.scrollTo(0, y); return; }
+
+      const mcq = s.mcq || [];
+      const rec = {
+        weekId: s.id,
+        week: s.week,
+        title: s.title,
+        submittedAt: new Date().toISOString(),
+        mcqAnswers: { ...d.mcq },
+        mcqCorrect: mcq.filter((q) => d.mcq[q.id] === q.answer).length,
+        mcqTotal: mcq.length,
+        aiExplanations: {},
+        essays: {},
+      };
+      essays.forEach((q) => {
+        const a = d.essays[q.id] || { text: '', images: [] };
+        rec.essays[q.id] = { text: a.text, photoCount: a.images.length, ai: null };
+      });
+      const pending = essays.filter((q) => (d.essays[q.id]?.text || '').trim() || (d.essays[q.id]?.images || []).length);
+
+      state.view = 'result'; state.showWarn = false;
+      pending.forEach((q) => { state.grading[q.id] = true; });
+      state.results[s.id] = rec;
+      render(); window.scrollTo(0, 0);
+
+      for (const q of pending) {
+        try {
+          rec.essays[q.id].ai = await gradeEssay(q, d.essays[q.id]);
+        } catch (e) {
+          console.warn(e);
+          rec.essays[q.id].error = aiErrorMsg(e);
+        }
+        delete state.grading[q.id];
+        if (state.view === 'result' && state.activeId === s.id) { const y = window.scrollY; render(); window.scrollTo(0, y); }
+      }
+      state.draft = null;
+      await persistResult(rec);
+      toast(state.user ? '已儲存作答紀錄' : '已存在這台裝置（登入可跨裝置保留）');
+    };
+
+    window.regrade = async function (qid) {
+      const s = findSet(state.activeId);
+      const rec = state.results[s.id];
+      const q = (s.essays || []).find((x) => x.id === qid);
+      if (!q || !rec || !rec.essays[qid]) return;
+      if (rec.essays[qid].photoCount && !rec.essays[qid].text.trim()) { toast('照片沒有保存下來，請按「重新作答」再上傳一次'); return; }
+      state.grading[qid] = true; render();
+      try {
+        rec.essays[qid].ai = await gradeEssay(q, { text: rec.essays[qid].text, images: [] });
+        delete rec.essays[qid].error;
+        await persistResult(rec);
+      } catch (e) { rec.essays[qid].error = aiErrorMsg(e); }
+      delete state.grading[qid];
+      const y = window.scrollY; render(); window.scrollTo(0, y);
+    };
+
+    window.aiExplain = async function (qid) {
+      const s = findSet(state.activeId);
+      const rec = state.results[s.id];
+      const q = (s.mcq || []).find((x) => x.id === qid);
+      if (!q || !rec) return;
+      state.explaining[qid] = true; { const y = window.scrollY; render(); window.scrollTo(0, y); }
+      try {
+        const text = await explainMcq(q);
+        rec.aiExplanations = rec.aiExplanations || {};
+        rec.aiExplanations[qid] = text;
+        if (state.isAdmin && window.cloud) {
+          // 出題者按的話，直接存成這題的正式解析，大家都看得到
+          q.explanation = text;
+          try { await window.cloud.saveSet(s); } catch (e) { console.warn(e); }
+        }
+        await persistResult(rec);
+      } catch (e) { toast(aiErrorMsg(e)); }
+      delete state.explaining[qid];
+      const y = window.scrollY; render(); window.scrollTo(0, y);
+    };
+
+    // ====================== 畫面：結果與解析 ======================
+    function renderResult(app) {
+      const s = findSet(state.activeId);
+      const rec = s && state.results[s.id];
+      if (!s || !rec) return goHome();
+      const mcq = s.mcq || [], essays = s.essays || [];
+      const essayGot = essays.reduce((sum, q) => sum + (rec.essays?.[q.id]?.ai?.score || 0), 0);
+      const essayFull = essays.reduce((sum, q) => sum + (Number(q.score) || 0), 0);
+      const anyGrading = essays.some((q) => state.grading[q.id]);
+
+      let html = `
+        <div class="quiz-head">
+          <h2>第 ${esc(s.week)} 週 · ${esc(s.title)}</h2>
+          <button class="btn small ghost" type="button" onclick="goHome()">← 回列表</button>
+        </div>
+        ${stepsBar(3)}
+        <div class="card score-card">
+          <div class="small muted">這週成績</div>
+          <div class="score-row">
+            ${mcq.length ? `<div class="stat green"><div class="label">選擇題</div><div class="num">${rec.mcqCorrect || 0} / ${mcq.length}</div></div>` : ''}
+            ${essays.length ? `<div class="stat blue"><div class="label">申論題</div><div class="num">${anyGrading ? '<span class="spinner"></span>' : `${Math.round(essayGot * 10) / 10} / ${essayFull}`}</div></div>` : ''}
+          </div>
+          <div class="small muted" style="margin-top:12px">${esc(new Date(rec.submittedAt).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }))} 作答</div>
+        </div>`;
+
+      if (mcq.length) {
+        html += `<div class="section-title">選擇題解析</div>`;
+        html += mcq.map((q, i) => {
+          const mine = rec.mcqAnswers?.[q.id];
+          const ok = mine === q.answer;
+          const exp = (q.explanation || '').trim() || (rec.aiExplanations?.[q.id] || '').trim();
+          return `
+            <div class="card q">
+              <div class="q-num"><span class="tag green">選擇 ${i + 1}</span>${ok ? '<span class="tag green">答對 ✓</span>' : mine ? '<span class="tag red">答錯</span>' : '<span class="tag gray">沒作答</span>'}</div>
+              <div class="q-text">${esc(q.prompt)}</div>
+              <div class="opts">
+                ${OPTION_KEYS.filter((k) => q.options && q.options[k]).map((k) => {
+                  const cls = k === q.answer ? 'right' : k === mine ? 'wrong' : '';
+                  return `<button type="button" class="opt ${cls}" disabled><span class="k">${k}</span><span>${esc(q.options[k])}</span></button>`;
+                }).join('')}
+              </div>
+              <div class="explain">
+                <div class="explain-head">
+                  <b>解析（答案 ${esc(q.answer)}）</b>
+                  <button class="link-btn" type="button" onclick="aiExplain('${esc(q.id)}')" ${state.explaining[q.id] ? 'disabled' : ''}>
+                    ${state.explaining[q.id] ? 'AI 解析中…' : exp ? '✨ AI 重新解析' : '✨ AI 解析'}
+                  </button>
+                </div>
+                <div class="explain-body">${state.explaining[q.id] ? '<span class="spinner"></span> AI 正在產生解析…' : exp ? esc(exp) : '出題者沒有附解析，可以按「✨ AI 解析」請 AI 講解。'}</div>
+              </div>
+            </div>`;
+        }).join('');
+      }
+
+      if (essays.length) {
+        html += `<div class="section-title">申論題批改</div>`;
+        html += essays.map((q, i) => {
+          const e = rec.essays?.[q.id] || {};
+          const hasAnswer = (e.text || '').trim() || e.photoCount;
+          let fb = '';
+          if (state.grading[q.id]) fb = `<div class="feedback"><span class="spinner"></span> AI 批改中，大約 10～30 秒…</div>`;
+          else if (e.ai) fb = `
+            <div class="feedback">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                <span class="fb-score">${esc(e.ai.score)} / ${esc(q.score)} 分</span>
+                ${(e.text || '').trim() ? `<button class="link-btn" type="button" onclick="regrade('${esc(q.id)}')">重新批改</button>` : ''}
+              </div>
+              <div class="explain-body" style="margin-top:6px;color:var(--ink)">${esc(e.ai.comment)}</div>
+            </div>`;
+          else if (e.error) fb = `<div class="feedback" style="background:var(--red-soft)"><b>${esc(e.error)}</b> <button class="link-btn" type="button" onclick="regrade('${esc(q.id)}')">再試一次</button></div>`;
+          else if (!hasAnswer) fb = `<div class="feedback" style="background:#F1ECE0">這題沒有作答，所以沒有批改。</div>`;
+          return `
+            <div class="card q">
+              <div class="q-num"><span class="tag blue">申論 ${i + 1}</span><span>配分 ${esc(q.score)} 分</span></div>
+              <div class="q-text">${esc(q.prompt)}</div>
+              ${hasAnswer ? `<div class="small" style="font-weight:700;margin-bottom:4px">妳的作答${e.photoCount ? `（另附 ${e.photoCount} 張照片）` : ''}</div><div class="your-answer">${esc(e.text || '（只有照片）')}</div>` : ''}
+              ${fb}
+              ${q.reference ? `<details class="ref"><summary>看參考答案</summary><div class="explain-body" style="margin-top:6px">${esc(q.reference)}</div></details>` : ''}
+            </div>`;
+        }).join('');
+      }
+
+      html += `
+        <div class="sticky-foot">
+          <button class="btn big" type="button" onclick="goHome()">回列表</button>
+          <button class="btn primary big" type="button" onclick="startQuiz('${esc(s.id)}')">重新作答</button>
+        </div>`;
+      app.innerHTML = html;
+    }
+
+    // ====================== 畫面：出題編輯器 ======================
+    function blankMcq() { return { id: uid(), prompt: '', options: { A: '', B: '', C: '', D: '' }, answer: 'A', explanation: '' }; }
+    function blankEssay() { return { id: uid(), prompt: '', score: 25, reference: '' }; }
+
+    window.openEditor = function (id) {
+      if (!state.isAdmin) return;
+      if (id) {
+        const s = findSet(id);
+        state.editing = JSON.parse(JSON.stringify(s));
+        state.editing._isNew = false;
+      } else {
+        const maxWeek = state.sets.reduce((m, s) => Math.max(m, Number(s.week) || 0), 0);
+        const latest = state.sets.slice().sort((a, b) => (b.startDate || '').localeCompare(a.startDate || ''))[0];
+        const start = latest && latest.endDate && latest.endDate >= todayStr() ? addDays(latest.endDate, 1) : todayStr();
+        state.editing = { id: 'w' + Date.now().toString(36), week: maxWeek + 1, title: '', note: '', startDate: start, endDate: addDays(start, 6), published: true, mcq: [blankMcq()], essays: [blankEssay()], _isNew: true };
+      }
+      state.view = 'editor'; render(); window.scrollTo(0, 0);
+    };
+
+    function renderEditor(app) {
+      const e = state.editing;
+      if (!e) return goHome();
+      app.innerHTML = `
+        <div class="quiz-head">
+          <h2>${e._isNew ? '出新的一週' : `編輯第 ${esc(e.week)} 週`}</h2>
+          <button class="btn small ghost" type="button" onclick="cancelEditor()">✕ 取消</button>
+        </div>
+
+        <div class="card" style="margin-bottom:22px">
+          <div class="grid2">
+            <div class="field"><label>週次</label><input type="number" min="1" value="${esc(e.week)}" oninput="editField('week', this.value)" /></div>
+            <div class="field"><label>主題</label><input type="text" value="${esc(e.title)}" placeholder="行政法：行政訴訟類型" oninput="editField('title', this.value)" /></div>
+            <div class="field"><label>開始日</label><input type="date" value="${esc(e.startDate)}" oninput="editField('startDate', this.value)" /></div>
+            <div class="field"><label>截止日</label><input type="date" value="${esc(e.endDate)}" oninput="editField('endDate', this.value)" /></div>
+          </div>
+          <div class="field"><label>給大家的話（可空白）</label><textarea placeholder="這週重點放在…" oninput="editField('note', this.value)">${esc(e.note)}</textarea></div>
+          <label class="switch"><input type="checkbox" ${e.published ? 'checked' : ''} onchange="editField('published', this.checked)" /> 公開（到開始日就會出現；取消勾選就是草稿）</label>
+        </div>
+
+        <div class="section-title">選擇題（${e.mcq.length} 題）</div>
+        ${e.mcq.map((q, i) => `
+          <div class="edit-q">
+            <div class="edit-q-head"><span class="tag green">選擇 ${i + 1}</span><button class="btn small ghost danger" type="button" onclick="removeQ('mcq', ${i})">刪除</button></div>
+            <div class="field"><label>題目</label><textarea oninput="editQ('mcq', ${i}, 'prompt', this.value)">${esc(q.prompt)}</textarea></div>
+            ${OPTION_KEYS.map((k) => `
+              <div class="opt-input"><span class="k">${k}</span><input type="text" value="${esc(q.options[k])}" placeholder="選項 ${k}" oninput="editOpt(${i}, '${k}', this.value)" /></div>`).join('')}
+            <div class="grid2" style="margin-top:6px">
+              <div class="field"><label>正確答案</label>
+                <select onchange="editQ('mcq', ${i}, 'answer', this.value)">${OPTION_KEYS.map((k) => `<option value="${k}" ${q.answer === k ? 'selected' : ''}>${k}</option>`).join('')}</select>
+              </div>
+            </div>
+            <div class="field"><label>解析（可空白，大家可以請 AI 解析）</label><textarea oninput="editQ('mcq', ${i}, 'explanation', this.value)">${esc(q.explanation)}</textarea></div>
+          </div>`).join('')}
+        <button class="btn block" type="button" onclick="addQ('mcq')">＋ 加一題選擇題</button>
+
+        <div class="section-title">申論題（${e.essays.length} 題）</div>
+        ${e.essays.map((q, i) => `
+          <div class="edit-q">
+            <div class="edit-q-head"><span class="tag blue">申論 ${i + 1}</span><button class="btn small ghost danger" type="button" onclick="removeQ('essays', ${i})">刪除</button></div>
+            <div class="field"><label>題目</label><textarea oninput="editQ('essays', ${i}, 'prompt', this.value)">${esc(q.prompt)}</textarea></div>
+            <div class="grid2"><div class="field"><label>配分</label><input type="number" min="1" value="${esc(q.score)}" oninput="editQ('essays', ${i}, 'score', this.value)" /></div></div>
+            <div class="field"><label>參考答案（AI 批改會參考，作答後大家也看得到）</label><textarea oninput="editQ('essays', ${i}, 'reference', this.value)">${esc(q.reference)}</textarea></div>
+          </div>`).join('')}
+        <button class="btn block" type="button" onclick="addQ('essays')">＋ 加一題申論題</button>
+
+        <div id="editorWarn" class="warn" style="text-align:center"></div>
+        <div class="sticky-foot">
+          ${e._isNew ? '' : `<button class="btn big danger" type="button" onclick="deleteSet()">刪除這週</button>`}
+          <button class="btn primary big" type="button" onclick="saveEditor()">儲存</button>
+        </div>`;
+    }
+
+    window.editField = function (k, v) { state.editing[k] = k === 'week' ? Number(v) || '' : v; };
+    window.editQ = function (type, i, k, v) { state.editing[type][i][k] = k === 'score' ? Number(v) || '' : v; };
+    window.editOpt = function (i, k, v) { state.editing.mcq[i].options[k] = v; };
+    window.addQ = function (type) {
+      state.editing[type].push(type === 'mcq' ? blankMcq() : blankEssay());
+      const y = window.scrollY; render(); window.scrollTo(0, y);
+    };
+    window.removeQ = function (type, i) {
+      const q = state.editing[type][i];
+      const hasText = type === 'mcq' ? q.prompt || Object.values(q.options).some(Boolean) : q.prompt || q.reference;
+      if (hasText && !confirm('確定要刪除這題嗎？')) return;
+      state.editing[type].splice(i, 1);
+      const y = window.scrollY; render(); window.scrollTo(0, y);
+    };
+    window.cancelEditor = function () {
+      if (!confirm('還沒儲存的修改會不見，確定要離開嗎？')) return;
+      state.editing = null; goHome();
+    };
+
+    function validateSet(e) {
+      if (!String(e.title || '').trim()) return '請填主題';
+      if (!e.week) return '請填週次';
+      if (!e.startDate || !e.endDate) return '請選開始日和截止日';
+      if (e.endDate < e.startDate) return '截止日要在開始日之後';
+      if (!e.mcq.length && !e.essays.length) return '至少要有一題';
+      for (let i = 0; i < e.mcq.length; i++) {
+        const q = e.mcq[i];
+        if (!q.prompt.trim()) return `選擇第 ${i + 1} 題還沒寫題目`;
+        const filled = OPTION_KEYS.filter((k) => (q.options[k] || '').trim());
+        if (filled.length < 2) return `選擇第 ${i + 1} 題至少要有兩個選項`;
+        if (!(q.options[q.answer] || '').trim()) return `選擇第 ${i + 1} 題的正確答案 ${q.answer} 是空的`;
+      }
+      for (let i = 0; i < e.essays.length; i++) {
+        const q = e.essays[i];
+        if (!q.prompt.trim()) return `申論第 ${i + 1} 題還沒寫題目`;
+        if (!(Number(q.score) > 0)) return `申論第 ${i + 1} 題請填配分`;
+      }
+      return '';
+    }
+
+    window.saveEditor = async function () {
+      const e = state.editing;
+      const err = validateSet(e);
+      if (err) { $('editorWarn').textContent = err; return; }
+      $('editorWarn').textContent = '';
+      const clean = JSON.parse(JSON.stringify(e));
+      delete clean._isNew;
+      clean.title = clean.title.trim();
+      clean.mcq.forEach((q) => { OPTION_KEYS.forEach((k) => { q.options[k] = (q.options[k] || '').trim(); }); q.prompt = q.prompt.trim(); q.explanation = (q.explanation || '').trim(); });
+      clean.essays.forEach((q) => { q.prompt = q.prompt.trim(); q.reference = (q.reference || '').trim(); q.score = Number(q.score); });
+      clean.updatedAt = new Date().toISOString();
+      try {
+        await window.cloud.saveSet(clean);
+        const idx = state.sets.findIndex((s) => s.id === clean.id);
+        if (idx >= 0) state.sets[idx] = clean; else state.sets.push(clean);
+        state.editing = null;
+        toast('已儲存');
+        goHome();
+      } catch (er) {
+        console.warn(er);
+        $('editorWarn').textContent = '儲存失敗：請確認是用出題者帳號登入，且 Firestore 規則已加上 weekly_sets。';
+      }
+    };
+
+    window.deleteSet = async function () {
+      const e = state.editing;
+      if (!confirm(`確定要刪除第 ${e.week} 週「${e.title}」嗎？刪了就救不回來。`)) return;
+      try {
+        await window.cloud.deleteSet(e.id);
+        state.sets = state.sets.filter((s) => s.id !== e.id);
+        state.editing = null; toast('已刪除'); goHome();
+      } catch (er) { console.warn(er); $('editorWarn').textContent = '刪除失敗，請稍後再試'; }
+    };
+
+    // ====================== 登入狀態變化 ======================
+    window.onAuthChanged = async function (user) {
+      state.user = user && !user.isAnonymous ? user : null;
+      state.isAdmin = computeAdmin();
+      const local = loadLocalResults();
+      if (state.user && window.cloud) {
+        let cloudResults = {};
+        try { cloudResults = await window.cloud.loadResults(state.user.uid); } catch (e) { console.warn(e); }
+        // 沒登入時寫的紀錄，登入後補存到雲端
+        for (const [wid, rec] of Object.entries(local)) {
+          if (!cloudResults[wid]) {
+            cloudResults[wid] = rec;
+            try { await window.cloud.saveResult(state.user.uid, rec); } catch (e) { console.warn(e); }
+          }
+        }
+        try { localStorage.removeItem(LOCAL_RESULTS_KEY); } catch (e) {}
+        state.results = cloudResults;
+      } else {
+        state.results = local;
+      }
+      if (state.view === 'editor' && !state.isAdmin) { state.view = 'home'; state.editing = null; }
+      state.ready = true;
+      render();
+    };
+
+    window.addEventListener('storage', (e) => {
+      if (e.key === ROLE_KEY) { state.isAdmin = computeAdmin(); if (state.view !== 'quiz') render(); }
+    });
+    window.addEventListener('pageshow', () => { const next = computeAdmin(); if (next !== state.isAdmin) { state.isAdmin = next; render(); } });
+
+    window.__setSets = function (sets) { state.sets = sets || []; };
+
+    render();
+  </script>
+
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
+    import { getFirestore, collection, getDocs, doc, setDoc, deleteDoc } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+
+    const firebaseConfig = {
+      apiKey: 'AIzaSyCBBx32h9-W_IZrSxYBbD0pdjeEpdkoB84',
+      authDomain: 'tanjiii0620.firebaseapp.com',
+      projectId: 'tanjiii0620',
+      storageBucket: 'tanjiii0620.firebasestorage.app',
+      messagingSenderId: '214615817093',
+      appId: '1:214615817093:web:cb13472acfc47eadb322ec',
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    window.cloud = {
+      async loadSets() {
+        const snap = await getDocs(collection(db, 'weekly_sets'));
+        const out = [];
+        snap.forEach((d) => out.push({ id: d.id, ...d.data() }));
+        return out;
+      },
+      async saveSet(set) {
+        const { id, ...data } = set;
+        await setDoc(doc(db, 'weekly_sets', id), JSON.parse(JSON.stringify(data)));
+      },
+      async deleteSet(id) { await deleteDoc(doc(db, 'weekly_sets', id)); },
+      async loadResults(uid) {
+        const snap = await getDocs(collection(db, 'users', uid, 'weekly_results'));
+        const out = {};
+        snap.forEach((d) => { out[d.id] = d.data(); });
+        return out;
+      },
+      async saveResult(uid, rec) {
+        await setDoc(doc(db, 'users', uid, 'weekly_results', rec.weekId), JSON.parse(JSON.stringify(rec)));
+      },
+    };
+
+    window.login = async () => {
+      try { await signInWithPopup(auth, new GoogleAuthProvider()); }
+      catch (e) {
+        if (e && e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') {
+          console.warn(e); document.getElementById('toast') && window.dispatchEvent(new Event('login-failed'));
+        }
+      }
+    };
+    window.logout = async () => {
+      try { localStorage.setItem('quiz_portal_role', 'student'); } catch (e) {}
+      await signOut(auth);
+    };
+    window.addEventListener('login-failed', () => {
+      const t = document.getElementById('toast');
+      t.textContent = '登入失敗，請再試一次'; t.classList.remove('hidden');
+      setTimeout(() => t.classList.add('hidden'), 2600);
+    });
+
+    // 先載入題目，再等登入狀態
+    try {
+      const sets = await window.cloud.loadSets();
+      window.__setSets(sets);
+    } catch (e) {
+      console.warn('讀取每週題目失敗', e);
+      window.__setSets([]);
+    }
+    onAuthStateChanged(auth, (user) => window.onAuthChanged(user));
+  </script>
+</body>
+</html>

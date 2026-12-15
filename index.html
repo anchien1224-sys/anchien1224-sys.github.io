@@ -119,6 +119,10 @@
     }
     .tag.green { background: var(--green-soft); }
     .tag.blue { background: var(--blue-soft); }
+    .tag.orange { background: var(--orange-soft); }
+    .site.wide { grid-column: 1 / -1; }
+    .site-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .week-badge { font-size: 13px; font-weight: 700; color: #C4612F; }
     .site h2 { margin: 4px 0 0; font-size: 22px; }
     .site p { margin: 0; font-size: 14px; color: var(--ink-2); line-height: 1.6; }
     .site .go { margin-top: 8px; font-weight: 700; font-size: 14px; color: #C4612F; }
@@ -203,6 +207,16 @@
     <!-- 網站入口 -->
     <div class="section-title">開始刷題</div>
     <div class="sites">
+      <a class="card site wide" href="/weekly/">
+        <div class="site-top">
+          <span class="tag orange">每週一練</span>
+          <span id="weekBadge" class="week-badge"></span>
+        </div>
+        <h2 id="weekTitle">每週一練</h2>
+        <p id="weekDesc">每週一份小考卷，選擇題加申論題，寫完馬上看解析，申論題由 AI 批改。</p>
+        <span class="admin-line hidden" data-admin-line>✏️ 出題者：可以出新的一週、編輯題目</span>
+        <span class="go">去寫這週的題目 ›</span>
+      </a>
       <a class="card site" href="/choice/">
         <span class="tag green">選擇題</span>
         <h2>選擇題快刷</h2>
@@ -229,6 +243,7 @@
     import {
       getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged,
     } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
+    import { getFirestore, collection, getDocs } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
 
     // 與兩個刷題網站同一個 Firebase 專案，所以在這裡登入，兩個網站也會是登入狀態
     const firebaseConfig = {
@@ -342,6 +357,26 @@
     });
 
     render();
+
+    // 每週一練卡片：顯示本週主題與剩幾天
+    (async () => {
+      try {
+        const db = getFirestore();
+        const snap = await getDocs(collection(db, 'weekly_sets'));
+        const d = new Date();
+        const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        const live = [];
+        snap.forEach((x) => { const v = x.data(); if (v.published && (v.startDate || '') <= today) live.push(v); });
+        const inRange = live.filter((v) => !v.endDate || v.endDate >= today);
+        const cur = (inRange.length ? inRange : live).sort((a, b) => (b.startDate || '').localeCompare(a.startDate || ''))[0];
+        if (!cur) { $('weekBadge').textContent = '這週題目還沒出來'; return; }
+        const [y, m, dd] = (cur.endDate || today).split('-').map(Number);
+        const left = Math.ceil((new Date(y, m - 1, dd, 23, 59, 59) - new Date()) / 86400000);
+        $('weekBadge').textContent = `第 ${cur.week} 週 · ` + (left < 0 ? '已截止' : left === 0 ? '今天截止' : `剩 ${left} 天`);
+        $('weekTitle').textContent = cur.title || '每週一練';
+        $('weekDesc').textContent = `選擇 ${(cur.mcq || []).length} 題、申論 ${(cur.essays || []).length} 題，寫完馬上看解析，申論題由 AI 批改。`;
+      } catch (e) { console.warn('讀取每週一練失敗', e); }
+    })();
   </script>
 </body>
 </html>
