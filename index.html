@@ -264,6 +264,7 @@
 
     const $ = (id) => document.getElementById(id);
     let currentUser = null;
+    let authReady = false; // 登入狀態確認前，不要動身分設定
 
     function getRole() {
       try { return localStorage.getItem(ROLE_KEY) === 'admin' ? 'admin' : 'student'; } catch (e) { return 'student'; }
@@ -287,7 +288,7 @@
       const user = currentUser;
       const owner = isOwner(user);
       // 不是出題者帳號，一律是學生
-      if (!owner && getRole() !== 'student') setRole('student');
+      if (authReady && !owner && getRole() !== 'student') setRole('student');
       const admin = owner && getRole() === 'admin';
 
       $('loggedOut').classList.toggle('hidden', !!user);
@@ -324,6 +325,7 @@
       onAuthStateChanged(auth, (user) => {
         // 匿名登入（非選擇題網站自動建立的）在這裡視為未登入
         currentUser = user && !user.isAnonymous ? user : null;
+        authReady = true;
         render();
       });
     } catch (err) {
