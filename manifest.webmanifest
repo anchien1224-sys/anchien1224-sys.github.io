@@ -1,0 +1,13 @@
+{
+  "id": "/",
+  "name": "刷題登入口",
+  "short_name": "刷題",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FBF7EC",
+  "theme_color": "#FBF7EC",
+  "icons": [
+    { "src": "/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
