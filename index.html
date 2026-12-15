@@ -219,7 +219,6 @@
           <span id="weekBadge" class="week-badge"></span>
         </div>
         <h2 id="weekTitle">每週一練</h2>
-        <p id="weekDesc">每週一份小考卷，寫完馬上對答案。</p>
         <div id="weekSubs" class="subs hidden"></div>
         <span class="admin-line hidden" data-admin-line>✏️ 出題者：可以出新的一週、編輯題目</span>
         <span class="go">去寫這週的題目 ›</span>
@@ -227,20 +226,17 @@
       <a class="card site" href="/choice/">
         <span class="tag green">選擇題</span>
         <h2>選擇題快刷</h2>
-        <p>考古題、模擬題隨妳刷，錯的自動收進錯題簿。</p>
         <span class="admin-line hidden" data-admin-line>✏️ 出題者：可新增、編輯、匯入題目</span>
         <span class="go">進入選擇題 ›</span>
       </a>
       <a class="card site" href="/Essay/">
         <span class="tag blue">非選擇題</span>
         <h2>申論題練寫</h2>
-        <p>打字或拍下手寫答案，AI 幫妳批改打分。</p>
         <span class="admin-line hidden" data-admin-line>✏️ 出題者：可新增、刪除、管理題庫</span>
         <span class="go">進入非選擇題 ›</span>
       </a>
     </div>
 
-    <div id="ownerFooter" class="footer hidden">要切換學生／出題者，回到這裡就好 ✏️</div>
   </div>
 
   <div id="toast" class="toast hidden"></div>
@@ -318,7 +314,6 @@
       const pill = $('modePill');
       pill.textContent = admin ? '✏️ 出題者模式' : '📖 學生模式';
       pill.classList.toggle('admin', admin);
-      $('ownerFooter').classList.toggle('hidden', !owner);
       document.querySelectorAll('[data-admin-line]').forEach((el) => el.classList.toggle('hidden', !admin));
     }
 
@@ -392,7 +387,6 @@
         const names = { gov: '公文法緒', agri: '農業概論', water: '水利法規', irr: '灌溉排水' };
         const colors = { gov: '#EE8A5C', agri: '#5DB97E', water: '#4A93C9', irr: '#D2474F' };
         const keys = cur.sets.map((x) => x.subject || 'gov').sort((a, b) => order.indexOf(a) - order.indexOf(b));
-        $('weekDesc').classList.add('hidden');
         const box = $('weekSubs');
         box.innerHTML = keys.map((k) => `<span class="sub-chip"><span class="sub-dot" style="background:${colors[k] || '#7D8B87'}"></span>${names[k] || k}</span>`).join('');
         box.classList.remove('hidden');
