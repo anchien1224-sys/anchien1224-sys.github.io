@@ -237,6 +237,14 @@
     .switch { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 14px; cursor: pointer; user-select: none; }
     .switch input { width: 20px; height: 20px; accent-color: var(--orange); }
 
+    /* 題目附圖 */
+    .q-imgs { display: flex; flex-direction: column; gap: 8px; margin: -4px 0 12px; }
+    .q-imgs img { width: 100%; max-width: 680px; border: 2px solid var(--line); border-radius: 14px; background: #fff; cursor: zoom-in; }
+    .q-imgs .hint { font-size: 12px; color: var(--muted); }
+    .viewer { position: fixed; inset: 0; z-index: 70; background: rgba(0,0,0,.82); display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .viewer img { max-width: 100%; max-height: 100%; border-radius: 12px; background: #fff; }
+    .viewer button { position: absolute; top: 14px; right: 14px; width: 40px; height: 40px; border-radius: 9999px; border: 0; background: #fff; font-size: 22px; font-weight: 700; cursor: pointer; }
+
     /* 視窗與提示 */
     .overlay { position: fixed; inset: 0; background: rgba(31, 59, 56, .45); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
     .modal { width: 100%; max-width: 420px; }
@@ -352,6 +360,17 @@
       clearTimeout(toast._t);
       toast._t = setTimeout(() => t.classList.add('hidden'), 2600);
     }
+    function imgSrc(img) { return `data:${img.mimeType || 'image/jpeg'};base64,${img.data}`; }
+    function qImagesHtml(q) {
+      const imgs = q.images || [];
+      if (!imgs.length) return '';
+      return `<div class="q-imgs">${imgs.map((img, i) => `<img src="${imgSrc(img)}" alt="題目附圖 ${i + 1}" loading="lazy" onclick="openViewer(this.src)" />`).join('')}<span class="hint">點圖片可以放大</span></div>`;
+    }
+    window.openViewer = function (src) {
+      $('modalRoot').innerHTML = `<div class="viewer" onclick="closeViewer()"><img src="${src}" alt="題目附圖" /><button type="button" aria-label="關閉">×</button></div>`;
+    };
+    window.closeViewer = function () { $('modalRoot').innerHTML = ''; };
+
     function stripMd(text) {
       return String(text || '')
         .replace(/^#{1,6}\s*/gm, '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/\*(.+?)\*/g, '$1')
@@ -485,6 +504,11 @@
 【修正建議】
 全部 250 字以內。`;
       const parts = [{ text: `【題目】（配分 ${q.score} 分）\n${q.prompt}\n\n【參考答案】\n${q.reference || '無提供，請依專業知識評斷'}\n\n【考生作答】\n${answer.text || '（沒有文字，請看附圖）'}` }];
+      if ((q.images || []).length) {
+        parts.push({ text: '【題目附圖】（題目的表格或圖表，計算請以此為準）' });
+        q.images.forEach((img) => parts.push({ inlineData: { mimeType: img.mimeType, data: img.data } }));
+        if ((answer.images || []).length) parts.push({ text: '【考生手寫作答附圖】' });
+      }
       (answer.images || []).forEach((img) => parts.push({ inlineData: { mimeType: img.mimeType, data: img.data } }));
       const data = await callGemini(GRADE_MODEL, {
         contents: [{ role: 'user', parts }],
@@ -759,6 +783,7 @@
             <div class="card q">
               <div class="q-num"><span class="tag blue">申論 ${i + 1}</span><span>配分 ${esc(q.score)} 分</span></div>
               <div class="q-text">${esc(q.prompt)}</div>
+              ${qImagesHtml(q)}
               <textarea class="answer" placeholder="在這裡寫下妳的答案…" oninput="typeEssay('${esc(q.id)}', this.value)">${esc(a.text)}</textarea>
               <div style="display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap">
                 <label class="btn small" style="cursor:pointer">📷 上傳手寫照片
@@ -807,7 +832,7 @@
       state.draft.essays[qid].images.splice(j, 1);
       const y = window.scrollY; render(); window.scrollTo(0, y);
     };
-    function compressImage(file) {
+    function compressImage(file, maxSize = 1400, quality = 0.82) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onerror = reject;
@@ -815,12 +840,13 @@
           const img = new Image();
           img.onerror = reject;
           img.onload = () => {
-            const max = 1400;
-            const scale = Math.min(1, max / Math.max(img.width, img.height));
+            const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
             const c = document.createElement('canvas');
             c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
-            c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-            resolve({ mimeType: 'image/jpeg', data: c.toDataURL('image/jpeg', 0.82).split(',')[1] });
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, c.width, c.height);
+            ctx.drawImage(img, 0, 0, c.width, c.height);
+            resolve({ mimeType: 'image/jpeg', data: c.toDataURL('image/jpeg', quality).split(',')[1] });
           };
           img.src = reader.result;
         };
@@ -1005,6 +1031,7 @@
             <div class="card q">
               <div class="q-num"><span class="tag blue">申論 ${i + 1}</span><span>配分 ${esc(q.score)} 分</span></div>
               <div class="q-text">${esc(q.prompt)}</div>
+              ${qImagesHtml(q)}
               ${hasAnswer ? `<div class="small" style="font-weight:700;margin-bottom:4px">妳的作答${e.photoCount ? `（另附 ${e.photoCount} 張照片）` : ''}</div><div class="your-answer">${esc(e.text || '（只有照片）')}</div>` : ''}
               ${fb}
               ${q.reference ? `<details class="ref"><summary>看參考答案</summary><div class="explain-body" style="margin-top:6px">${esc(q.reference)}</div></details>` : ''}
@@ -1022,7 +1049,7 @@
 
     // ====================== 畫面：出題編輯器 ======================
     function blankMcq() { return { id: uid(), prompt: '', options: { A: '', B: '', C: '', D: '' }, answer: 'A', explanation: '' }; }
-    function blankEssay() { return { id: uid(), prompt: '', score: 25, reference: '' }; }
+    function blankEssay() { return { id: uid(), prompt: '', score: 25, reference: '', images: [] }; }
 
     window.openEditor = function (id, week, subject) {
       if (!state.isAdmin) return;
@@ -1109,6 +1136,17 @@
           <div class="edit-q">
             <div class="edit-q-head"><span class="tag blue">申論 ${i + 1}</span><button class="btn small ghost danger" type="button" onclick="removeQ('essays', ${i})">刪除</button></div>
             <div class="field"><label>題目</label><textarea oninput="editQ('essays', ${i}, 'prompt', this.value)">${esc(q.prompt)}</textarea></div>
+            <div class="field">
+              <label>題目附圖（選填，例如表格、圖表；最多 3 張）</label>
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                <label class="btn small" style="cursor:pointer">📷 上傳圖片
+                  <input type="file" accept="image/*" multiple class="hidden" onchange="addEssayImages(${i}, this)" />
+                </label>
+                <span class="small muted">AI 批改時也會一起看圖</span>
+              </div>
+              ${(q.images || []).length ? `<div class="photos">${q.images.map((img, j) => `
+                <div class="photo"><img src="${imgSrc(img)}" alt="題目附圖 ${j + 1}" onclick="openViewer(this.src)" style="cursor:zoom-in" /><button type="button" onclick="removeEssayImage(${i}, ${j})" aria-label="移除">×</button></div>`).join('')}</div>` : ''}
+            </div>
             <div class="grid2"><div class="field"><label>配分</label><input type="number" min="1" value="${esc(q.score)}" oninput="editQ('essays', ${i}, 'score', this.value)" /></div></div>
             <div class="field"><label>參考答案（AI 批改會參考，作答後大家也看得到）</label><textarea oninput="editQ('essays', ${i}, 'reference', this.value)">${esc(q.reference)}</textarea></div>
           </div>`).join('')}
@@ -1135,6 +1173,21 @@
     };
     window.editQ = function (type, i, k, v) { state.editing[type][i][k] = k === 'score' ? Number(v) || '' : v; };
     window.editOpt = function (i, k, v) { state.editing.mcq[i].options[k] = v; };
+    window.addEssayImages = async function (i, input) {
+      const q = state.editing.essays[i];
+      q.images = q.images || [];
+      for (const f of Array.from(input.files || [])) {
+        if (q.images.length >= 3) { toast('題目附圖最多 3 張'); break; }
+        try { q.images.push(await compressImage(f, 1200, 0.75)); } catch (e) { toast('有一張圖片讀不到'); }
+      }
+      input.value = '';
+      const y = window.scrollY; render(); window.scrollTo(0, y);
+    };
+    window.removeEssayImage = function (i, j) {
+      state.editing.essays[i].images.splice(j, 1);
+      const y = window.scrollY; render(); window.scrollTo(0, y);
+    };
+
     window.addQ = function (type) {
       state.editing[type].push(type === 'mcq' ? blankMcq() : blankEssay());
       const y = window.scrollY; render(); window.scrollTo(0, y);
@@ -1185,6 +1238,11 @@
       clean.mcq.forEach((q) => { OPTION_KEYS.forEach((k) => { q.options[k] = (q.options[k] || '').trim(); }); q.prompt = q.prompt.trim(); q.explanation = (q.explanation || '').trim(); });
       clean.essays.forEach((q) => { q.prompt = q.prompt.trim(); q.reference = (q.reference || '').trim(); q.score = Number(q.score); });
       clean.updatedAt = new Date().toISOString();
+      const bytes = new Blob([JSON.stringify(clean)]).size;
+      if (bytes > 950000) {
+        $('editorWarn').textContent = `這一科的圖片太多或太大（約 ${Math.round(bytes / 1024)} KB，上限約 900 KB），請刪掉幾張圖片，或把圖片裁小一點再上傳。`;
+        return;
+      }
       try {
         await window.cloud.saveSet(clean);
         const idx = state.sets.findIndex((s) => s.id === clean.id);
