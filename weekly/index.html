@@ -461,13 +461,19 @@
     function wrongMcq(set, rec) {
       return (set.mcq || []).filter((q) => rec.mcqAnswers?.[q.id] && rec.mcqAnswers[q.id] !== q.answer);
     }
+    // 題目文字和四個選項都相同才算同一題（很多題的題目都是「下列敘述何者正確？」）
+    function sameQuestion(a, b) {
+      const key = (q) => [q.prompt, ...OPTION_KEYS.map((k) => q.options?.[k]).sort()].map((t) => String(t || '').trim()).join('\n');
+      return !!a && !!b && key(a) === key(b);
+    }
     function mergeWrong(list, set, rec) {
       const now = new Date().toLocaleString('zh-TW', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
       const out = list.slice();
+      applySeedCorrections(out.map((m) => m.snapshot));
       wrongMcq(set, rec).forEach((q) => {
         const id = 'weekly-' + q.id;
-        // 同一題可能也在選擇題題庫練過，題目文字相同就算同一題
-        const i = out.findIndex((m) => m.questionId === id || (m.snapshot?.prompt || '').trim() === q.prompt.trim());
+        // 同一題可能也在選擇題題庫練過，不重複收
+        const i = out.findIndex((m) => m.questionId === id || sameQuestion(m.snapshot, q));
         const base = i >= 0 ? out.splice(i, 1)[0] : null;
         const subject = CHOICE_SUBJECT[subjOf(set).key];
         out.unshift({
@@ -1552,6 +1558,21 @@
     });
     window.addEventListener('pageshow', () => { const next = computeAdmin(); if (next !== state.isAdmin) { state.isAdmin = next; render(); } });
 
+    // 已加入雲端的題目包後來改過內容：讀取時把舊版換成新版（跟 /seeds/irrigation-law.json 一致），不動自己改寫過的內容
+    function applySeedCorrections(questions) {
+      (Array.isArray(questions) ? questions : []).forEach((q) => {
+        if (!q || !q.options || (q.prompt || '').trim() !== '依第2條條文，本法之主管機關為何？') return;
+        if (['行政院農業委員會', '農業部'].includes((q.options.D || '').trim())) {
+          q.options = { ...q.options, D: '行政院農業委員會（現為農業部）' };
+        }
+        if ((q.explanation || '').trim() === '條文寫的是行政院農業委員會。112年組織改造後已改制為「農業部」，兩種寫法都要認得。') {
+          q.explanation = '條文文字至今仍寫「行政院農業委員會」，但自112年8月1日起已改制，權責由「農業部」管轄。題目問「依條文」選農委會，問「現在的主管機關」選農業部。';
+        }
+      });
+      return questions;
+    }
+    window.applySeedCorrections = applySeedCorrections;
+
     window.__setSets = function (sets) { state.sets = sets || []; };
 
     // ====================== 準備好的題目包（/seeds/） ======================
@@ -1625,6 +1646,7 @@
         const snap = await getDocs(collection(db, 'weekly_sets'));
         const out = [];
         snap.forEach((d) => out.push({ id: d.id, ...d.data() }));
+        out.forEach((s) => window.applySeedCorrections(s.mcq));
         return out;
       },
       async saveSet(set) {
