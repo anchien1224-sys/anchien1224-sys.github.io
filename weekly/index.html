@@ -429,15 +429,142 @@
     function saveLocalResults() {
       try { localStorage.setItem(LOCAL_RESULTS_KEY, JSON.stringify(state.results)); } catch (e) {}
     }
-    async function persistResult(rec) {
-      state.results[rec.weekId] = rec;
-      if (state.user && window.cloud) {
-        try { await window.cloud.saveResult(state.user.uid, rec); }
-        catch (e) { console.warn('雲端儲存失敗', e); toast('雲端儲存失敗，已先存在這台裝置'); saveLocalResults(); }
-      } else {
-        saveLocalResults();
-      }
+    function setLocalResults(map) {
+      try { localStorage.setItem(LOCAL_RESULTS_KEY, JSON.stringify(map)); } catch (e) { console.warn(e); }
     }
+    const recTime = (rec) => (rec && (rec.updatedAt || rec.submittedAt)) || '';
+    // 先存在這台裝置，雲端確定存好才刪掉本機那份；中途關掉網頁也不會不見
+    async function persistResult(rec) {
+      rec.updatedAt = new Date().toISOString();
+      state.results[rec.weekId] = rec;
+      if (!state.user || !window.cloud) { saveLocalResults(); return; }
+      const uid = state.user.uid;
+      setLocalResults({ ...loadLocalResults(), [rec.weekId]: { ...rec, owner: uid } });
+      await uploadResult(uid, rec);
+    }
+    async function uploadResult(uid, rec) {
+      const sent = rec.updatedAt;
+      try {
+        await window.cloud.saveResult(uid, rec);
+        const local = loadLocalResults();
+        if (local[rec.weekId] && local[rec.weekId].updatedAt === sent) { delete local[rec.weekId]; setLocalResults(local); }
+      } catch (e) { console.warn('雲端儲存失敗', e); toast('雲端儲存失敗，已先存在這台裝置'); }
+    }
+
+    // ====================== 作答草稿 ======================
+    // 選擇題和文字存 localStorage；照片比較大，存 IndexedDB
+    const DRAFTS_KEY = 'weekly_drafts_v1';
+    let draftPhotos = {}; // { setId: { essayId: [照片] } }
+    function loadDrafts() {
+      try { return JSON.parse(localStorage.getItem(DRAFTS_KEY) || '{}') || {}; } catch (e) { return {}; }
+    }
+    function storeDrafts(map) {
+      try { localStorage.setItem(DRAFTS_KEY, JSON.stringify(map)); } catch (e) { console.warn('草稿儲存失敗', e); }
+    }
+    function photoStore(mode, run) {
+      return new Promise((resolve, reject) => {
+        const open = indexedDB.open('WeeklyDrafts', 1);
+        open.onupgradeneeded = () => open.result.createObjectStore('photos');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const tx = open.result.transaction('photos', mode);
+          const req = run(tx.objectStore('photos'));
+          tx.oncomplete = () => { open.result.close(); resolve(req.result); };
+          tx.onerror = tx.onabort = () => { open.result.close(); reject(tx.error); };
+        };
+      });
+    }
+    async function loadDraftPhotos() {
+      try { draftPhotos = (await photoStore('readonly', (s) => s.get('all'))) || {}; } catch (e) { console.warn('讀不到草稿照片', e); }
+    }
+    function storeDraftPhotos() {
+      photoStore('readwrite', (s) => s.put(draftPhotos, 'all')).catch((e) => { console.warn(e); toast('照片暫存失敗，送出前請不要關掉網頁'); });
+    }
+    function hasAnswers(d) {
+      return !!d && (Object.keys(d.mcq).length > 0 || Object.values(d.essays).some((a) => a.text.trim() || a.images.length));
+    }
+    function saveDraft() {
+      const d = state.draft;
+      if (!d || !state.activeId) return;
+      const drafts = loadDrafts();
+      const texts = {};
+      Object.entries(d.essays).forEach(([id, a]) => { texts[id] = a.text; });
+      drafts[state.activeId] = { mcq: d.mcq, texts, step: state.step };
+      storeDrafts(drafts);
+    }
+    function saveDraftPhotos() {
+      const photos = {};
+      Object.entries(state.draft.essays).forEach(([id, a]) => { if (a.images.length) photos[id] = a.images; });
+      draftPhotos[state.activeId] = photos;
+      saveDraft();
+      storeDraftPhotos();
+    }
+    function readDraft(set) {
+      const saved = loadDrafts()[set.id];
+      const draft = { mcq: {}, essays: {}, step: saved ? saved.step : 0 };
+      (set.mcq || []).forEach((q) => { if (saved && saved.mcq[q.id]) draft.mcq[q.id] = saved.mcq[q.id]; });
+      (set.essays || []).forEach((q) => {
+        draft.essays[q.id] = { text: (saved && saved.texts[q.id]) || '', images: ((draftPhotos[set.id] || {})[q.id] || []).slice() };
+      });
+      return draft;
+    }
+    function removeDraft(id) {
+      const drafts = loadDrafts();
+      delete drafts[id];
+      storeDrafts(drafts);
+      if (draftPhotos[id]) { delete draftPhotos[id]; storeDraftPhotos(); }
+    }
+
+    // ====================== 手機返回鍵 ======================
+    // 每進一層畫面就多一筆瀏覽紀錄，返回鍵會回到上一層，不會直接離開網站
+    let navStack = [];
+    let skipPop = false;
+    function navNow() {
+      const inWeek = (state.view === 'editor' ? state.editBackTo : state.backTo) === 'week';
+      const level = state.view === 'home' ? 0 : state.view === 'archive' ? 1 : state.view === 'week' ? 2 : inWeek ? 3 : 1;
+      return { view: state.view, week: state.activeWeek, id: state.activeId, backTo: state.backTo, level };
+    }
+    function syncNav() {
+      const cur = navNow();
+      if (!navStack.length) {
+        navStack = [cur];
+        // 在作答頁重新整理後會回到首頁，瀏覽紀錄也一起退回首頁那一筆
+        const depth = (history.state && history.state.depth) || 0;
+        if (depth) { skipPop = true; history.go(-depth); }
+        else history.replaceState({ ...cur, depth: 0 }, '');
+        return;
+      }
+      const top = navStack[navStack.length - 1];
+      if (['view', 'week', 'id', 'backTo', 'level'].every((k) => top[k] === cur[k])) return; // 畫面沒換就不用動
+      if (cur.level > top.level) {
+        navStack.push(cur);
+        history.pushState({ ...cur, depth: navStack.length - 1 }, '');
+        return;
+      }
+      let back = 0;
+      while (navStack.length > 1 && navStack[navStack.length - 1].level > cur.level) { navStack.pop(); back += 1; }
+      navStack[navStack.length - 1] = cur;
+      if (back) { skipPop = true; history.go(-back); }
+      else history.replaceState({ ...cur, depth: navStack.length - 1 }, '');
+    }
+    window.addEventListener('popstate', (event) => {
+      if (skipPop) { skipPop = false; history.replaceState({ ...navNow(), depth: navStack.length - 1 }, ''); return; }
+      const target = event.state;
+      if (!target || !target.view || !state.ready) return;
+      if (state.view === 'editor' && !confirm('還沒儲存的修改會不見，確定要離開嗎？')) {
+        history.pushState({ ...navNow(), depth: navStack.length - 1 }, '');
+        return;
+      }
+      navStack = navStack.slice(0, target.depth);
+      navStack[target.depth] = target;
+      state.editing = null; state.draft = null; state.showWarn = false;
+      state.activeWeek = target.week; state.activeId = target.id; state.backTo = target.backTo || 'home';
+      const set = target.id ? findSet(target.id) : null;
+      if (target.view === 'quiz' && set) { startQuiz(set.id); return; }
+      if (target.view === 'result' && set && state.results[set.id]) state.view = 'result';
+      else state.view = ['archive', 'week'].includes(target.view) ? target.view : 'home';
+      render(); window.scrollTo(0, 0);
+    });
 
     // ====================== Gemini ======================
     function getKey() { try { return (localStorage.getItem(GEMINI_KEY) || '').trim(); } catch (e) { return ''; } }
@@ -556,6 +683,7 @@
     function render() {
       updateHeader();
       const app = $('app');
+      if (state.ready) syncNav();
       if (!state.ready) { app.innerHTML = `<div class="empty" style="margin-top:40px"><span class="spinner"></span> 載入中…</div>`; return; }
       if (state.view === 'quiz') return renderQuiz(app);
       if (state.view === 'result') return renderResult(app);
@@ -617,7 +745,7 @@
           right = `${!s.published ? '<span class="tag gray">草稿</span>' : (s.startDate || '') > todayStr() ? '<span class="tag blue">預約</span>' : ''}
                    <button class="btn small" type="button" onclick="event.stopPropagation();openEditor('${esc(s.id)}')">編輯</button>`;
         } else {
-          right = score ? `<span class="score">${esc(score)} ›</span>` : `<span class="start-pill">開始</span>`;
+          right = score ? `<span class="score">${esc(score)} ›</span>` : `<span class="start-pill">${loadDrafts()[s.id] ? '繼續' : '開始'}</span>`;
         }
         return `
           <div class="subj-row" onclick="openSet('${esc(s.id)}')">
@@ -737,11 +865,18 @@
       const s = findSet(id);
       if (!s) return;
       state.activeId = id;
-      state.draft = { mcq: {}, essays: {} };
-      (s.essays || []).forEach((q) => { state.draft.essays[q.id] = { text: '', images: [] }; });
-      state.step = (s.mcq || []).length ? 1 : 2;
+      state.draft = readDraft(s);
+      const resumed = hasAnswers(state.draft);
+      const firstStep = (s.mcq || []).length ? 1 : 2;
+      state.step = resumed && state.draft.step === 2 && (s.essays || []).length ? 2 : firstStep;
       state.view = 'quiz'; state.showWarn = false;
       render(); window.scrollTo(0, 0);
+      if (resumed) toast('已接續上次寫到一半的作答');
+    };
+    window.restartQuiz = function () {
+      if (!confirm('確定要清空這次寫的答案，從頭開始嗎？')) return;
+      removeDraft(state.activeId);
+      startQuiz(state.activeId);
     };
 
     function stepsBar(step) {
@@ -760,7 +895,8 @@
         </div>
         ${s.title ? `<div class="small muted" style="margin:-8px 0 10px">${esc(s.title)}</div>` : ''}
         ${s.note ? `<div class="card flat small" style="margin-bottom:14px;white-space:pre-wrap;background:var(--orange-soft)">${esc(s.note)}</div>` : ''}
-        ${stepsBar(state.step)}`;
+        ${stepsBar(state.step)}
+        ${hasAnswers(d) ? `<div style="text-align:right;margin-bottom:10px"><button class="link-btn" type="button" onclick="restartQuiz()">清空重寫</button></div>` : ''}`;
 
       if (state.step === 1) {
         const mcq = s.mcq || [];
@@ -813,29 +949,33 @@
     }
 
     window.leaveQuiz = function () {
-      const d = state.draft;
-      const touched = d && (Object.keys(d.mcq).length || Object.values(d.essays).some((a) => a.text.trim() || a.images.length));
-      if (touched && !confirm('寫到一半，離開的話這次的作答不會保留，確定要離開嗎？')) return;
+      const touched = hasAnswers(state.draft);
       goBack();
+      if (touched) toast('已保留寫到一半的作答，下次可以接著寫');
     };
     window.pickOpt = function (qid, k) {
       state.draft.mcq[qid] = k;
+      saveDraft();
       const y = window.scrollY;
       render();
       window.scrollTo(0, y);
     };
-    window.typeEssay = function (qid, v) { state.draft.essays[qid].text = v; };
+    window.typeEssay = function (qid, v) { state.draft.essays[qid].text = v; saveDraft(); };
     window.addPhotos = async function (qid, input) {
       const files = Array.from(input.files || []);
-      const a = state.draft.essays[qid];
+      const draft = state.draft;
+      const a = draft.essays[qid];
       for (const f of files) {
         if (a.images.length >= 3) { toast('每題最多 3 張照片'); break; }
         try { a.images.push(await compressImage(f)); } catch (e) { toast('有一張照片讀不到'); }
       }
+      if (state.draft !== draft) return;
+      saveDraftPhotos();
       const y = window.scrollY; render(); window.scrollTo(0, y);
     };
     window.removePhoto = function (qid, j) {
       state.draft.essays[qid].images.splice(j, 1);
+      saveDraftPhotos();
       const y = window.scrollY; render(); window.scrollTo(0, y);
     };
     function compressImage(file, maxSize = 1400, quality = 0.82) {
@@ -866,9 +1006,9 @@
       if (missing && !state.showWarn) { state.showWarn = true; const y = window.scrollY; render(); window.scrollTo(0, y); return; }
       state.showWarn = false;
       if (!(s.essays || []).length) return submitQuiz(true);
-      state.step = 2; render(); window.scrollTo(0, 0);
+      state.step = 2; saveDraft(); render(); window.scrollTo(0, 0);
     };
-    window.prevStep = function () { state.step = 1; state.showWarn = false; render(); window.scrollTo(0, 0); };
+    window.prevStep = function () { state.step = 1; state.showWarn = false; saveDraft(); render(); window.scrollTo(0, 0); };
 
     window.submitQuiz = async function (force) {
       const s = findSet(state.activeId);
@@ -898,6 +1038,8 @@
       state.view = 'result'; state.showWarn = false;
       pending.forEach((q) => { state.grading[q.id] = true; });
       state.results[s.id] = rec;
+      // 批改前先存一次：批改到一半關掉網頁，選擇題成績和申論內容都還在
+      persistResult(rec);
       render(); window.scrollTo(0, 0);
 
       for (const q of pending) {
@@ -910,7 +1052,9 @@
         delete state.grading[q.id];
         if (state.view === 'result' && state.activeId === s.id) { const y = window.scrollY; render(); window.scrollTo(0, y); }
       }
-      state.draft = null;
+      if (state.draft === d) state.draft = null;
+      // 都批改好才刪草稿；沒批改成功的，照片還留著可以再試一次
+      if (pending.every((q) => rec.essays[q.id].ai)) removeDraft(s.id);
       await persistResult(rec);
       toast(state.user ? '已儲存作答紀錄' : '已存在這台裝置（登入可跨裝置保留）');
     };
@@ -920,11 +1064,13 @@
       const rec = state.results[s.id];
       const q = (s.essays || []).find((x) => x.id === qid);
       if (!q || !rec || !rec.essays[qid]) return;
-      if (rec.essays[qid].photoCount && !rec.essays[qid].text.trim()) { toast('照片沒有保存下來，請按「重新作答」再上傳一次'); return; }
+      const photos = (draftPhotos[s.id] || {})[qid] || [];
+      if (rec.essays[qid].photoCount && !photos.length && !rec.essays[qid].text.trim()) { toast('照片沒有保存下來，請按「重新作答」再上傳一次'); return; }
       state.grading[qid] = true; render();
       try {
-        rec.essays[qid].ai = await gradeEssay(q, { text: rec.essays[qid].text, images: [] });
+        rec.essays[qid].ai = await gradeEssay(q, { text: rec.essays[qid].text, images: photos });
         delete rec.essays[qid].error;
+        if (Object.values(rec.essays).every((x) => x.ai || !(x.text.trim() || x.photoCount))) removeDraft(s.id);
         await persistResult(rec);
       } catch (e) { rec.essays[qid].error = aiErrorMsg(e); }
       delete state.grading[qid];
@@ -1032,7 +1178,8 @@
               <div class="explain-body" style="margin-top:6px;color:var(--ink)">${esc(e.ai.comment)}</div>
             </div>`;
           else if (e.error) fb = `<div class="feedback" style="background:var(--red-soft)"><b>${esc(e.error)}</b> <button class="link-btn" type="button" onclick="regrade('${esc(q.id)}')">再試一次</button></div>`;
-          else if (!hasAnswer) fb = `<div class="feedback" style="background:#F1ECE0">這題沒有作答，所以沒有批改。</div>`;
+          else if (hasAnswer) fb = `<div class="feedback"><b>這題還沒批改完。</b> <button class="link-btn" type="button" onclick="regrade('${esc(q.id)}')">繼續批改</button></div>`;
+          else fb = `<div class="feedback" style="background:#F1ECE0">這題沒有作答，所以沒有批改。</div>`;
           return `
             <div class="card q">
               <div class="q-num"><span class="tag blue">申論 ${i + 1}</span><span>配分 ${esc(q.score)} 分</span></div>
@@ -1297,20 +1444,26 @@
       const local = loadLocalResults();
       if (state.user && window.cloud) {
         let cloudResults = {};
-        try { cloudResults = await window.cloud.loadResults(state.user.uid); } catch (e) { console.warn(e); }
-        // 沒登入時寫的紀錄，登入後補存到雲端
+        const uid = state.user.uid;
+        let loaded = false;
+        try { cloudResults = await window.cloud.loadResults(uid); loaded = true; } catch (e) { console.warn(e); }
+        // 沒登入時寫的、或上次沒傳成功的紀錄，補存到雲端；兩邊都有就留比較新的
         for (const [wid, rec] of Object.entries(local)) {
-          if (!cloudResults[wid]) {
-            cloudResults[wid] = rec;
-            try { await window.cloud.saveResult(state.user.uid, rec); } catch (e) { console.warn(e); }
+          if (rec.owner && rec.owner !== uid) continue;
+          if (cloudResults[wid] && recTime(cloudResults[wid]) >= recTime(rec)) {
+            const rest = loadLocalResults(); delete rest[wid]; setLocalResults(rest);
+            continue;
           }
+          const { owner, ...clean } = rec;
+          cloudResults[wid] = clean;
+          if (loaded) uploadResult(uid, clean);
         }
-        try { localStorage.removeItem(LOCAL_RESULTS_KEY); } catch (e) {}
         state.results = cloudResults;
       } else {
         state.results = local;
       }
       if (state.view === 'editor' && !state.isAdmin) { state.view = 'home'; state.editing = null; }
+      if (!state.ready) await loadDraftPhotos();
       state.ready = true;
       render();
     };
