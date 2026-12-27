@@ -72,6 +72,7 @@
     .icon-btn { width: 40px; padding: 0; }
     .link-btn { background: none; border: 0; padding: 0; font-size: 13px; font-weight: 700; color: var(--orange-dark); cursor: pointer; }
     @media (hover: hover) and (pointer: fine) { .link-btn:hover { text-decoration: underline; } }
+    @media (max-width: 560px) { .link-btn { min-height: 36px; } }
     .link-btn[disabled] { opacity: .5; cursor: default; text-decoration: none; }
     .user-pill {
       display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 6px 0 4px;
@@ -319,6 +320,8 @@
       grading: {},       // { essayId: true }
       explaining: {},    // { questionId: true }
       showWarn: false,
+      onlyWrong: false,  // 解析頁只看答錯
+      savingMistakes: false,
     };
 
     // 由下方 module 填入（Firebase）
@@ -350,8 +353,7 @@
     function daysLeft(endStr) {
       if (!endStr) return null;
       const [y, m, d] = endStr.split('-').map(Number);
-      const end = new Date(y, m - 1, d, 23, 59, 59);
-      return Math.ceil((end - new Date()) / 86400000);
+      return Math.round((new Date(y, m - 1, d) - new Date().setHours(0, 0, 0, 0)) / 86400000);
     }
     function toast(msg) {
       const t = $('toast');
@@ -450,6 +452,71 @@
         if (local[rec.weekId] && local[rec.weekId].updatedAt === sent) { delete local[rec.weekId]; setLocalResults(local); }
       } catch (e) { console.warn('雲端儲存失敗', e); toast('雲端儲存失敗，已先存在這台裝置'); }
     }
+
+    // ====================== 錯題簿（跟選擇題網站共用） ======================
+    const CHOICE_MISTAKES_KEY = 'quiz_system_mistakes_v1';
+    const CHOICE_DIRTY_KEY = 'quiz_system_dirty_v1'; // 選擇題網站看到這個記號，登入時會合併上雲端
+    const CHOICE_SUBJECT = { gov: 'civics_law', agri: 'agronomy', water: 'irrigation_law', irr: 'drainage' };
+
+    function wrongMcq(set, rec) {
+      return (set.mcq || []).filter((q) => rec.mcqAnswers?.[q.id] && rec.mcqAnswers[q.id] !== q.answer);
+    }
+    // 題目文字和四個選項都相同才算同一題（很多題的題目都是「下列敘述何者正確？」）
+    function sameQuestion(a, b) {
+      const key = (q) => [q.prompt, ...OPTION_KEYS.map((k) => q.options?.[k]).sort()].map((t) => String(t || '').trim()).join('\n');
+      return !!a && !!b && key(a) === key(b);
+    }
+    function mergeWrong(list, set, rec) {
+      const now = new Date().toLocaleString('zh-TW', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+      const out = list.slice();
+      applySeedCorrections(out.map((m) => m.snapshot));
+      wrongMcq(set, rec).forEach((q) => {
+        const id = 'weekly-' + q.id;
+        // 同一題可能也在選擇題題庫練過，不重複收
+        const i = out.findIndex((m) => m.questionId === id || sameQuestion(m.snapshot, q));
+        const base = i >= 0 ? out.splice(i, 1)[0] : null;
+        const subject = CHOICE_SUBJECT[subjOf(set).key];
+        out.unshift({
+          questionId: id, subject, type: 'mcq', note: '',
+          snapshot: {
+            id, subject, type: 'mcq', source: `每週一練第 ${set.week} 週`, prompt: q.prompt, options: q.options, answer: q.answer,
+            explanation: (q.explanation || '').trim() || rec.aiExplanations?.[q.id] || '',
+          },
+          ...base,
+          wrongCount: base ? Number(base.wrongCount || 1) + 1 : 1,
+          lastWrongAnswer: rec.mcqAnswers[q.id], lastAttemptAt: now, mastered: false,
+        });
+      });
+      return out;
+    }
+    // 成功會在紀錄上做記號，避免同一次作答重複收
+    async function collectMistakes(set, rec) {
+      if (rec.mistakesSaved || !wrongMcq(set, rec).length) return true;
+      try {
+        if (state.user && window.cloud) {
+          await window.cloud.updateMistakes(state.user.uid, (list) => mergeWrong(list, set, rec));
+        } else {
+          const list = JSON.parse(localStorage.getItem(CHOICE_MISTAKES_KEY) || '[]');
+          localStorage.setItem(CHOICE_MISTAKES_KEY, JSON.stringify(mergeWrong(Array.isArray(list) ? list : [], set, rec)));
+          const dirty = JSON.parse(localStorage.getItem(CHOICE_DIRTY_KEY) || '{}') || {};
+          localStorage.setItem(CHOICE_DIRTY_KEY, JSON.stringify({ ...dirty, mistakes: true }));
+        }
+        rec.mistakesSaved = true;
+        return true;
+      } catch (e) { console.warn('錯題簿儲存失敗', e); return false; }
+    }
+    window.saveMistakesNow = async function () {
+      const s = findSet(state.activeId);
+      const rec = s && state.results[s.id];
+      if (!rec || state.savingMistakes) return;
+      state.savingMistakes = true;
+      const ok = await collectMistakes(s, rec);
+      state.savingMistakes = false;
+      if (ok) await persistResult(rec);
+      toast(ok ? '已收進錯題簿' : '收進錯題簿失敗，請稍後再試');
+      const y = window.scrollY; render(); window.scrollTo(0, y);
+    };
+    window.toggleOnlyWrong = function () { state.onlyWrong = !state.onlyWrong; const y = window.scrollY; render(); window.scrollTo(0, y); };
 
     // ====================== 作答草稿 ======================
     // 選擇題和文字存 localStorage；照片比較大，存 IndexedDB
@@ -858,6 +925,7 @@
     window.goBack = goBack;
     window.openSet = function (id) {
       state.backTo = state.view === 'week' ? 'week' : state.view === 'home' ? 'home' : state.backTo;
+      state.onlyWrong = false;
       if (state.results[id]) { state.activeId = id; state.view = 'result'; render(); window.scrollTo(0, 0); }
       else startQuiz(id);
     };
@@ -1035,11 +1103,17 @@
       });
       const pending = essays.filter((q) => (d.essays[q.id]?.text || '').trim() || (d.essays[q.id]?.images || []).length);
 
-      state.view = 'result'; state.showWarn = false;
+      state.view = 'result'; state.showWarn = false; state.onlyWrong = false;
       pending.forEach((q) => { state.grading[q.id] = true; });
       state.results[s.id] = rec;
       // 批改前先存一次：批改到一半關掉網頁，選擇題成績和申論內容都還在
       persistResult(rec);
+      state.savingMistakes = true;
+      const collecting = collectMistakes(s, rec).then((ok) => {
+        state.savingMistakes = false;
+        if (!ok) toast('錯題簿暫時存不進去，可以在解析頁再按一次');
+        if (state.view === 'result' && state.activeId === s.id) { const y = window.scrollY; render(); window.scrollTo(0, y); }
+      });
       render(); window.scrollTo(0, 0);
 
       for (const q of pending) {
@@ -1055,6 +1129,7 @@
       if (state.draft === d) state.draft = null;
       // 都批改好才刪草稿；沒批改成功的，照片還留著可以再試一次
       if (pending.every((q) => rec.essays[q.id].ai)) removeDraft(s.id);
+      await collecting;
       await persistResult(rec);
       toast(state.user ? '已儲存作答紀錄' : '已存在這台裝置（登入可跨裝置保留）');
     };
@@ -1134,10 +1209,20 @@
         </div>`;
 
       if (mcq.length) {
+        const wrongN = wrongMcq(s, rec).length;
+        const notRight = mcq.length - sc.mcqCorrect;
         html += `<div class="section-title">選擇題解析</div>`;
+        if (notRight) html += `
+          <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px">
+            <button class="btn small" type="button" aria-pressed="${state.onlyWrong}" onclick="toggleOnlyWrong()">${state.onlyWrong ? '看全部題目' : `只看沒答對的 ${notRight} 題`}</button>
+            ${!wrongN ? '' : rec.mistakesSaved
+              ? `<a class="btn small" href="/choice/#mistakes">錯題簿（已收 ${wrongN} 題）›</a>`
+              : `<button class="btn small" type="button" onclick="saveMistakesNow()" ${state.savingMistakes ? 'disabled' : ''}>${state.savingMistakes ? '收進錯題簿中…' : `把 ${wrongN} 題錯題收進錯題簿`}</button>`}
+          </div>`;
         html += mcq.map((q, i) => {
           const mine = rec.mcqAnswers?.[q.id];
           const ok = mine === q.answer;
+          if (state.onlyWrong && ok) return '';
           const exp = (q.explanation || '').trim() || (rec.aiExplanations?.[q.id] || '').trim();
           return `
             <div class="card q">
@@ -1473,6 +1558,21 @@
     });
     window.addEventListener('pageshow', () => { const next = computeAdmin(); if (next !== state.isAdmin) { state.isAdmin = next; render(); } });
 
+    // 已加入雲端的題目包後來改過內容：讀取時把舊版換成新版（跟 /seeds/irrigation-law.json 一致），不動自己改寫過的內容
+    function applySeedCorrections(questions) {
+      (Array.isArray(questions) ? questions : []).forEach((q) => {
+        if (!q || !q.options || (q.prompt || '').trim() !== '依第2條條文，本法之主管機關為何？') return;
+        if (['行政院農業委員會', '農業部'].includes((q.options.D || '').trim())) {
+          q.options = { ...q.options, D: '行政院農業委員會（現為農業部）' };
+        }
+        if ((q.explanation || '').trim() === '條文寫的是行政院農業委員會。112年組織改造後已改制為「農業部」，兩種寫法都要認得。') {
+          q.explanation = '條文文字至今仍寫「行政院農業委員會」，但自112年8月1日起已改制，權責由「農業部」管轄。題目問「依條文」選農委會，問「現在的主管機關」選農業部。';
+        }
+      });
+      return questions;
+    }
+    window.applySeedCorrections = applySeedCorrections;
+
     window.__setSets = function (sets) { state.sets = sets || []; };
 
     // ====================== 準備好的題目包（/seeds/） ======================
@@ -1526,7 +1626,7 @@
   <script type="module">
     import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
     import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
-    import { getFirestore, collection, getDocs, doc, setDoc, deleteDoc } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+    import { getFirestore, collection, getDocs, getDoc, doc, setDoc, deleteDoc } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
 
     const firebaseConfig = {
       apiKey: 'AIzaSyCBBx32h9-W_IZrSxYBbD0pdjeEpdkoB84',
@@ -1546,6 +1646,7 @@
         const snap = await getDocs(collection(db, 'weekly_sets'));
         const out = [];
         snap.forEach((d) => out.push({ id: d.id, ...d.data() }));
+        out.forEach((s) => window.applySeedCorrections(s.mcq));
         return out;
       },
       async saveSet(set) {
@@ -1558,6 +1659,13 @@
         const out = {};
         snap.forEach((d) => { out[d.id] = d.data(); });
         return out;
+      },
+      // 選擇題網站的錯題簿：先讀最新的再寫回，不會蓋掉其他錯題
+      async updateMistakes(uid, change) {
+        const ref = doc(db, 'users', uid, 'choice_questions', 'mistakes');
+        const snap = await getDoc(ref);
+        const items = snap.exists() && Array.isArray(snap.data().items) ? snap.data().items : [];
+        await setDoc(ref, JSON.parse(JSON.stringify({ items: change(items), updatedAt: new Date().toISOString() })));
       },
       async saveResult(uid, rec) {
         await setDoc(doc(db, 'users', uid, 'weekly_results', rec.weekId), JSON.parse(JSON.stringify(rec)));
