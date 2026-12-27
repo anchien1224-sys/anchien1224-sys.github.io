@@ -301,7 +301,6 @@
     const GEMINI_KEY = 'gemini_api_key';            // 跟兩個刷題網站共用
     const LOCAL_RESULTS_KEY = 'weekly_results_v1';  // 沒登入時的作答紀錄
     const GRADE_MODEL = 'gemini-3.5-flash';
-    const EXPLAIN_MODEL = 'gemini-3.5-flash-lite';
     const OPTION_KEYS = ['A', 'B', 'C', 'D'];
 
     const state = {
@@ -318,7 +317,6 @@
       draft: null,       // 作答中的內容
       editing: null,     // 編輯中的題組
       grading: {},       // { essayId: true }
-      explaining: {},    // { questionId: true }
       showWarn: false,
       onlyWrong: false,  // 解析頁只看答錯
       savingMistakes: false,
@@ -372,6 +370,14 @@
       $('modalRoot').innerHTML = `<div class="viewer" onclick="closeViewer()"><img src="${src}" alt="題目附圖" /><button type="button" aria-label="關閉">×</button></div>`;
     };
     window.closeViewer = function () { $('modalRoot').innerHTML = ''; };
+
+    // 解析的項目符號：行首的「- 」很像負號，顯示時換成橘色圓點；算式裡的減號和負數（- 後面沒有空格）不變
+    function formatBullets(text) {
+      return esc(text).replace(
+        /^([ \t\u3000]*)[-–—－][ \t\u3000]+(?=\S)/gm,
+        '$1<span style="color:#E0743F;font-weight:700;font-size:1.4em;line-height:1;position:relative;top:.12em">•</span> '
+      );
+    }
 
     function stripMd(text) {
       return String(text || '')
@@ -641,7 +647,7 @@
           <div class="overlay">
             <div class="card modal">
               <h3>設定 Gemini API Key</h3>
-              <p class="small muted" style="margin:0 0 12px">AI 批改和解析需要 Google 的 Gemini API Key。到 Google AI Studio 免費申請，貼在下面就好；只會存在這台裝置，兩個刷題網站也會一起用。</p>
+              <p class="small muted" style="margin:0 0 12px">AI 批改申論題需要 Google 的 Gemini API Key。到 Google AI Studio 免費申請，貼在下面就好；只會存在這台裝置，申論題網站也會一起用。</p>
               <div class="field"><input id="keyInput" type="password" placeholder="AIza..." autocomplete="off" /></div>
               <div style="display:flex;gap:10px;justify-content:flex-end">
                 <button class="btn" type="button" id="keyCancel">取消</button>
@@ -727,23 +733,6 @@
       }
       const s = Number(parsed.score);
       return { score: Math.min(Math.max(0, isNaN(s) ? 0 : Math.round(s * 10) / 10), Number(q.score) || 0), comment: stripMd(parsed.comment || raw) };
-    }
-
-    async function explainMcq(q) {
-      const others = OPTION_KEYS.filter((k) => q.options && q.options[k] && k !== q.answer);
-      const prompt = [
-        '你是台灣國考補習班老師，請幫這道選擇題寫一段「精簡好懂」的解析。',
-        '規定：全程繁體中文；純文字，不要 Markdown 符號；不要打招呼、不要舉生活比喻；用詞白話；全部 150 字以內。',
-        '固定輸出三行：',
-        `答案：${q.answer}，因為（一句話說出關鍵觀念或法條）`,
-        `其他選項：${others.map((k) => `${k} 錯在（幾個字）`).join('；')}`,
-        '記法：（一句好記的口訣）',
-        `題目：${q.prompt}`,
-        `選項：\n${OPTION_KEYS.filter((k) => q.options && q.options[k]).map((k) => `(${k}) ${q.options[k]}`).join('\n')}`,
-        `正確答案：${q.answer}`,
-      ].join('\n');
-      const data = await callGemini(EXPLAIN_MODEL, { contents: [{ role: 'user', parts: [{ text: prompt }] }] });
-      return stripMd(data?.candidates?.[0]?.content?.parts?.[0]?.text || '');
     }
 
     // ====================== 畫面：首頁 ======================
@@ -1094,7 +1083,7 @@
         mcqAnswers: { ...d.mcq },
         mcqCorrect: mcq.filter((q) => d.mcq[q.id] === q.answer).length,
         mcqTotal: mcq.length,
-        aiExplanations: {},
+        aiExplanations: state.results[s.id]?.aiExplanations || {}, // 以前存下的 AI 解析，重新作答也保留
         essays: {},
       };
       essays.forEach((q) => {
@@ -1149,27 +1138,6 @@
         await persistResult(rec);
       } catch (e) { rec.essays[qid].error = aiErrorMsg(e); }
       delete state.grading[qid];
-      const y = window.scrollY; render(); window.scrollTo(0, y);
-    };
-
-    window.aiExplain = async function (qid) {
-      const s = findSet(state.activeId);
-      const rec = state.results[s.id];
-      const q = (s.mcq || []).find((x) => x.id === qid);
-      if (!q || !rec) return;
-      state.explaining[qid] = true; { const y = window.scrollY; render(); window.scrollTo(0, y); }
-      try {
-        const text = await explainMcq(q);
-        rec.aiExplanations = rec.aiExplanations || {};
-        rec.aiExplanations[qid] = text;
-        if (state.isAdmin && window.cloud) {
-          // 出題者按的話，直接存成這題的正式解析，大家都看得到
-          q.explanation = text;
-          try { await window.cloud.saveSet(s); } catch (e) { console.warn(e); }
-        }
-        await persistResult(rec);
-      } catch (e) { toast(aiErrorMsg(e)); }
-      delete state.explaining[qid];
       const y = window.scrollY; render(); window.scrollTo(0, y);
     };
 
@@ -1237,11 +1205,8 @@
               <div class="explain">
                 <div class="explain-head">
                   <b>解析（答案 ${esc(q.answer)}）</b>
-                  <button class="link-btn" type="button" onclick="aiExplain('${esc(q.id)}')" ${state.explaining[q.id] ? 'disabled' : ''}>
-                    ${state.explaining[q.id] ? 'AI 解析中…' : exp ? '✨ AI 重新解析' : '✨ AI 解析'}
-                  </button>
                 </div>
-                <div class="explain-body">${state.explaining[q.id] ? '<span class="spinner"></span> AI 正在產生解析…' : exp ? esc(exp) : '出題者沒有附解析，可以按「✨ AI 解析」請 AI 講解。'}</div>
+                <div class="explain-body">${exp ? formatBullets(exp) : '這題還沒有解析。'}</div>
               </div>
             </div>`;
         }).join('');
@@ -1260,7 +1225,7 @@
                 <span class="fb-score">${esc(e.ai.score)} / ${esc(q.score)} 分</span>
                 ${(e.text || '').trim() ? `<button class="link-btn" type="button" onclick="regrade('${esc(q.id)}')">重新批改</button>` : ''}
               </div>
-              <div class="explain-body" style="margin-top:6px;color:var(--ink)">${esc(e.ai.comment)}</div>
+              <div class="explain-body" style="margin-top:6px;color:var(--ink)">${formatBullets(e.ai.comment)}</div>
             </div>`;
           else if (e.error) fb = `<div class="feedback" style="background:var(--red-soft)"><b>${esc(e.error)}</b> <button class="link-btn" type="button" onclick="regrade('${esc(q.id)}')">再試一次</button></div>`;
           else if (hasAnswer) fb = `<div class="feedback"><b>這題還沒批改完。</b> <button class="link-btn" type="button" onclick="regrade('${esc(q.id)}')">繼續批改</button></div>`;
@@ -1272,7 +1237,7 @@
               ${qImagesHtml(q)}
               ${hasAnswer ? `<div class="small" style="font-weight:700;margin-bottom:4px">妳的作答${e.photoCount ? `（另附 ${e.photoCount} 張照片）` : ''}</div><div class="your-answer">${esc(e.text || '（只有照片）')}</div>` : ''}
               ${fb}
-              ${q.reference || (q.refImages || []).length ? `<details class="ref"><summary>看參考答案</summary>${q.reference ? `<div class="explain-body" style="margin-top:6px">${esc(q.reference)}</div>` : ''}${(q.refImages || []).length ? `<div class="q-imgs" style="margin-top:8px">${q.refImages.map((img, j) => `<img src="${imgSrc(img)}" alt="參考答案附圖 ${j + 1}" loading="lazy" onclick="openViewer(this.src)" />`).join('')}</div>` : ''}</details>` : ''}
+              ${q.reference || (q.refImages || []).length ? `<details class="ref"><summary>看參考答案</summary>${q.reference ? `<div class="explain-body" style="margin-top:6px">${formatBullets(q.reference)}</div>` : ''}${(q.refImages || []).length ? `<div class="q-imgs" style="margin-top:8px">${q.refImages.map((img, j) => `<img src="${imgSrc(img)}" alt="參考答案附圖 ${j + 1}" loading="lazy" onclick="openViewer(this.src)" />`).join('')}</div>` : ''}</details>` : ''}
             </div>`;
         }).join('');
       }
@@ -1365,7 +1330,7 @@
                 <select onchange="editQ('mcq', ${i}, 'answer', this.value)">${OPTION_KEYS.map((k) => `<option value="${k}" ${q.answer === k ? 'selected' : ''}>${k}</option>`).join('')}</select>
               </div>
             </div>
-            <div class="field"><label>解析（可空白，大家可以請 AI 解析）</label><textarea oninput="editQ('mcq', ${i}, 'explanation', this.value)">${esc(q.explanation)}</textarea></div>
+            <div class="field"><label>解析（作答後大家看得到）</label><textarea oninput="editQ('mcq', ${i}, 'explanation', this.value)">${esc(q.explanation)}</textarea></div>
           </div>`).join('')}
         <button class="btn block" type="button" onclick="addQ('mcq')">＋ 加一題選擇題</button>
 
