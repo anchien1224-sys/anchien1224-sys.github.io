@@ -382,7 +382,7 @@
         const cur = groups.find((g) => !g.end || g.end >= today) || groups[0];
         if (!cur) { $('weekBadge').textContent = '這週題目還沒出來'; return; }
         const [y, m, dd] = (cur.end || today).split('-').map(Number);
-        const left = Math.ceil((new Date(y, m - 1, dd, 23, 59, 59) - new Date()) / 86400000);
+        const left = Math.round((new Date(y, m - 1, dd) - new Date().setHours(0, 0, 0, 0)) / 86400000);
         $('weekBadge').textContent = `${cur.sets.length} 科 · ` + (left < 0 ? '已截止' : left === 0 ? '今天截止' : `剩 ${left} 天`);
         $('weekTitle').textContent = `第 ${cur.week} 週`;
         const order = ['gov', 'agri', 'water', 'irr'];
