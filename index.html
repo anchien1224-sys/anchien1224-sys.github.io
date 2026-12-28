@@ -383,14 +383,17 @@
         if (!cur) { $('weekBadge').textContent = '這週題目還沒出來'; return; }
         const [y, m, dd] = (cur.end || today).split('-').map(Number);
         const left = Math.round((new Date(y, m - 1, dd) - new Date().setHours(0, 0, 0, 0)) / 86400000);
-        $('weekBadge').textContent = `${cur.sets.length} 科 · ` + (left < 0 ? '已截止' : left === 0 ? '今天截止' : `剩 ${left} 天`);
+        $('weekBadge').textContent = `${cur.sets.length} 份 · ` + (left < 0 ? '已截止' : left === 0 ? '今天截止' : `剩 ${left} 天`);
         $('weekTitle').textContent = `第 ${cur.week} 週`;
         const order = ['gov', 'agri', 'water', 'irr'];
         const names = { gov: '公文法緒', agri: '農業概論', water: '水利法規', irr: '灌溉排水' };
         const colors = { gov: '#EE8A5C', agri: '#5DB97E', water: '#4A93C9', irr: '#D2474F' };
         const keys = cur.sets.map((x) => x.subject || 'gov').sort((a, b) => order.indexOf(a) - order.indexOf(b));
         const box = $('weekSubs');
-        box.innerHTML = keys.map((k) => `<span class="sub-chip"><span class="sub-dot" style="background:${colors[k] || '#7D8B87'}"></span>${names[k] || k}</span>`).join('');
+        box.innerHTML = [...new Set(keys)].map((k) => {
+          const n = keys.filter((x) => x === k).length; // 同一科有好幾回時顯示 ×2
+          return `<span class="sub-chip"><span class="sub-dot" style="background:${colors[k] || '#7D8B87'}"></span>${names[k] || k}${n > 1 ? ` ×${n}` : ''}</span>`;
+        }).join('');
         box.classList.remove('hidden');
       } catch (e) { console.warn('讀取每週一練失敗', e); }
     })();
