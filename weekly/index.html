@@ -402,6 +402,26 @@
     ];
     function subjOf(set) { return SUBJECTS.find((x) => x.key === set.subject) || SUBJECTS[0]; }
     function subjIndex(set) { const i = SUBJECTS.findIndex((x) => x.key === set.subject); return i < 0 ? 0 : i; }
+    // 標題最後的「（一）」「（二）」「（十二）」換成數字，同一科有好幾回時用來排順序
+    function roundNo(set) {
+      const m = /[（(]([一二三四五六七八九十\d]+)[）)]\s*$/.exec(set.title || '');
+      if (!m) return 0;
+      if (/^\d+$/.test(m[1])) return Number(m[1]);
+      const digit = (c) => '一二三四五六七八九'.indexOf(c) + 1;
+      const [tens, ones] = m[1].includes('十') ? m[1].split('十') : [null, m[1]];
+      return (tens === null ? 0 : (digit(tens || '一')) * 10) + (ones ? digit(ones) : 0);
+    }
+    function compareSets(a, b) {
+      return subjIndex(a) - subjIndex(b) || roundNo(a) - roundNo(b) || String(a.title || '').localeCompare(String(b.title || ''), 'zh-TW') || String(a.id).localeCompare(String(b.id));
+    }
+    // 同一週同一科可以有好幾回，但標題要不一樣，學生才分得出來
+    function findSameTitle(set) {
+      const title = (x) => (x.title || '').trim();
+      return state.sets.find((x) => x.id !== set.id && Number(x.week) === Number(set.week) && x.subject === set.subject && title(x) === title(set)) || null;
+    }
+    // 提示文字用的名稱，例如「公文法緒「法學緒論（一）」」
+    function setName(set) { return subjOf(set).short + (set.title ? `「${set.title}」` : ''); }
+    function hasAllSubjects(group) { return SUBJECTS.every((x) => group.sets.some((s) => s.subject === x.key)); }
 
     // ====================== 題組與週次 ======================
     function findSet(id) { return state.sets.find((s) => s.id === id) || null; }
@@ -417,7 +437,7 @@
         map.get(k).push(s);
       });
       return Array.from(map.entries()).map(([week, sets]) => {
-        sets.sort((a, b) => subjIndex(a) - subjIndex(b));
+        sets.sort(compareSets);
         const starts = sets.map((x) => x.startDate || '').filter(Boolean).sort();
         const ends = sets.map((x) => x.endDate || '').filter(Boolean).sort();
         return { week, sets, startDate: starts[0] || '', endDate: ends[ends.length - 1] || '' };
@@ -825,7 +845,7 @@
             <span class="week-title">第 ${esc(group.week)} 週</span>
             ${opts.showDeadline && deadline ? `<span class="deadline">${esc(deadline)}</span>` : ''}
           </div>
-          <div class="small muted">${esc(fmtShort(group.startDate))} – ${esc(fmtShort(group.endDate))}${state.isAdmin ? '' : ` · 完成 ${doneCount(group)} / ${group.sets.length} 科`}</div>
+          <div class="small muted">${esc(fmtShort(group.startDate))} – ${esc(fmtShort(group.endDate))}${state.isAdmin ? '' : ` · 完成 ${doneCount(group)} / ${group.sets.length} 份`}</div>
           <div class="subj-list">${rows}${addRows}</div>
         </div>`;
     }
@@ -880,7 +900,7 @@
             <div class="row" onclick="openWeek(${g.week})">
               <div style="min-width:0">
                 <div class="row-title">第 ${esc(g.week)} 週${state.isAdmin && hidden ? ' <span class="tag gray">含草稿／預約</span>' : ''}</div>
-                <div class="row-sub">${esc(fmtShort(g.startDate))} – ${esc(fmtShort(g.endDate))} · ${g.sets.length} 科</div>
+                <div class="row-sub">${esc(fmtShort(g.startDate))} – ${esc(fmtShort(g.endDate))} · ${g.sets.length} 份</div>
               </div>
               <span class="small" style="flex-shrink:0;font-weight:700;color:${!state.isAdmin && done === g.sets.length ? 'var(--green-dark)' : 'var(--ink-2)'}">${state.isAdmin ? '' : `${done}/${g.sets.length} `}›</span>
             </div>`;
@@ -1157,6 +1177,7 @@
           <h2><span class="dot" style="background:${subjOf(s).color}"></span> 第 ${esc(s.week)} 週 · ${esc(subjOf(s).short)}</h2>
           <button class="btn small ghost" type="button" onclick="goBack()">← 回去</button>
         </div>
+        ${s.title ? `<div class="small muted" style="margin:-8px 0 10px">${esc(s.title)}</div>` : ''}
         ${stepsBar(3)}
         <div class="card score-card">
           <div class="score-label">總分</div>
@@ -1267,8 +1288,8 @@
           // 預設：本週還有科目沒出就出本週，不然出下一週
           const cur = currentWeek();
           const latest = groups[0];
-          if (cur && cur.sets.length < SUBJECTS.length && (!cur.endDate || cur.endDate >= todayStr())) g = cur;
-          else if (latest && latest.sets.length < SUBJECTS.length && latest.startDate > todayStr()) g = latest;
+          if (cur && !hasAllSubjects(cur) && (!cur.endDate || cur.endDate >= todayStr())) g = cur;
+          else if (latest && !hasAllSubjects(latest) && latest.startDate > todayStr()) g = latest;
         }
         let wk, start, end;
         if (g) { wk = g.week; start = g.startDate; end = g.endDate; }
@@ -1310,7 +1331,7 @@
             <div class="field"><label>開始日</label><input id="edStart" type="date" value="${esc(e.startDate)}" oninput="editField('startDate', this.value)" /></div>
             <div class="field"><label>截止日</label><input id="edEnd" type="date" value="${esc(e.endDate)}" oninput="editField('endDate', this.value)" /></div>
           </div>
-          <div class="field"><label>這科的主題（可空白）</label><input type="text" value="${esc(e.title)}" placeholder="行政訴訟類型" oninput="editField('title', this.value)" /></div>
+          <div class="field"><label>這科的主題（可空白）</label><input type="text" value="${esc(e.title)}" placeholder="例如：法學緒論（二）" oninput="editField('title', this.value)" /></div>
           <div class="small muted" style="margin:-4px 0 12px">同一週的科目會用同樣的日期；改日期的話，同一週其他科也會一起改。</div>
           <div class="field"><label>給大家的話（可空白）</label><textarea placeholder="這週重點放在…" oninput="editField('note', this.value)">${esc(e.note)}</textarea></div>
           <label class="switch"><input type="checkbox" ${e.published ? 'checked' : ''} onchange="editField('published', this.checked)" /> 公開（到開始日就會出現；取消勾選就是草稿）</label>
@@ -1422,8 +1443,7 @@
     function validateSet(e) {
       if (!e.week) return '請填週次';
       if (!e.subject) return '請選科目';
-      const dup = state.sets.find((x) => x.id !== e.id && Number(x.week) === Number(e.week) && x.subject === e.subject);
-      if (dup) return `第 ${e.week} 週的${subjOf(e).short}已經出過了，請回去按那一科的「編輯」`;
+      if (findSameTitle(e)) return `第 ${e.week} 週已經有${setName(e)}了。要再出一回，請把「這科的主題」改成不一樣的，例如加上（二）；要改原本的題目，請回去按那一份的「編輯」`;
       if (!e.startDate || !e.endDate) return '請選開始日和截止日';
       if (e.endDate < e.startDate) return '截止日要在開始日之後';
       if (!e.mcq.length && !e.essays.length) return '至少要有一題';
@@ -1479,7 +1499,7 @@
 
     window.deleteSet = async function () {
       const e = state.editing;
-      if (!confirm(`確定要刪除第 ${e.week} 週的${subjOf(e).short}嗎？刪了就救不回來。`)) return;
+      if (!confirm(`確定要刪除第 ${e.week} 週的${setName(e)}嗎？刪了就救不回來。`)) return;
       try {
         await window.cloud.deleteSet(e.id);
         state.sets = state.sets.filter((s) => s.id !== e.id);
@@ -1565,9 +1585,6 @@
       const same = groups.find((g) => g.startDate === w.startDate);
       const wk = same ? same.week : (groups.length ? Math.max(...groups.map((g) => g.week)) + 1 : 1);
       const sj = SUBJECTS.find((x) => x.key === w.subject) || SUBJECTS[0];
-      if (state.sets.some((x) => Number(x.week) === wk && x.subject === w.subject)) {
-        toast(`第 ${wk} 週的${sj.short}已經有題目了`); return;
-      }
       const set = {
         id: 'w' + Date.now().toString(36), seedId: id, week: wk, subject: w.subject,
         title: w.title || sd.title || '', note: '',
@@ -1576,6 +1593,7 @@
         mcq: sd.questions.map((q) => ({ id: uid(), prompt: q.prompt, options: { A: q.options.A, B: q.options.B, C: q.options.C, D: q.options.D }, answer: q.answer, explanation: q.explanation || '' })),
         essays: [], updatedAt: new Date().toISOString(),
       };
+      if (findSameTitle(set)) { toast(`第 ${wk} 週已經有${setName(set)}了`); return; }
       if (!confirm(`要把「${set.title}」${set.mcq.length} 題加到第 ${wk} 週（${fmtShort(set.startDate)} – ${fmtShort(set.endDate)}）的${sj.short}嗎？`)) return;
       try {
         await window.cloud.saveSet(set);
